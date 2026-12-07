@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using System.ComponentModel.DataAnnotations;
 using ECommerce.Api.Models;
 using Microsoft.Data.SqlClient;
+using ECommerce.Api.Services;
 namespace ECommerce.Api.Controllers;
 
 [ApiController]
@@ -44,10 +45,7 @@ public class ProductsController(AppDbContext db) : ControllerBase
         CreateProductRequest request,
         CancellationToken cancellationToken)
     {
-        if (request.Price is not decimal price ||
-            price < 0m ||
-            price > 9999999999999999.99m ||
-            decimal.Round(price, 2) != price)
+        if (request.Price is not decimal price || !ProductService.IsValidPrice(price))
         {
             ModelState.AddModelError(nameof(request.Price),
                 "Enter a non-negative price that fits decimal(18,2).");
@@ -93,10 +91,7 @@ public class ProductsController(AppDbContext db) : ControllerBase
     CreateProductRequest request,
     CancellationToken cancellationToken)
     {
-        if (request.Price is not decimal price ||
-            price < 0m ||
-            price > 9999999999999999.99m ||
-            decimal.Round(price, 2) != price)
+        if (request.Price is not decimal price || !ProductService.IsValidPrice(price))
         {
             ModelState.AddModelError(nameof(request.Price),
                 "Enter a non-negative price that fits decimal(18,2).");
