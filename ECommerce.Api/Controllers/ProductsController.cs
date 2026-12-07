@@ -16,7 +16,13 @@ public class ProductsController(AppDbContext db) : ControllerBase
     {
         var products = await db.Products
             .OrderBy(product => product.Id)
-            .Select(product => new { product.Id, product.Name, product.Price })
+            .Select(product => new
+            {
+                product.Id,
+                product.Name,
+                product.Price,
+                product.CategoryId
+            })
             .ToListAsync(cancellationToken);
 
         return Ok(products);
