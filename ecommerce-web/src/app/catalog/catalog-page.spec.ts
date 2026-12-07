@@ -1,3 +1,8 @@
+import { provideHttpClient } from '@angular/common/http';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { expect, it } from 'vitest';
 import { CatalogPage } from './catalog-page';
@@ -5,16 +10,24 @@ import { CatalogPage } from './catalog-page';
 it('shows the selected product name after clicking its card button', async () => {
   await TestBed.configureTestingModule({
     imports: [CatalogPage],
+    providers: [provideHttpClient(), provideHttpClientTesting()],
   }).compileComponents();
 
   const fixture = TestBed.createComponent(CatalogPage);
+  const http = TestBed.inject(HttpTestingController);
+
+  fixture.detectChanges();
+
+  const request = http.expectOne({ method: 'GET', url: '/api/products' });
+  request.flush([{ id: 2, name: 'Keyboard', price: 1299 }]);
   fixture.detectChanges();
 
   const page: HTMLElement = fixture.nativeElement;
   expect(page.textContent).toContain('Selected: None');
 
-  const keyboardCard = Array.from(page.querySelectorAll('article'))
-    .find(card => card.querySelector('h2')?.textContent?.trim() === 'Keyboard');
+  const keyboardCard = Array.from(page.querySelectorAll('article')).find(
+    card => card.querySelector('h2')?.textContent?.trim() === 'Keyboard',
+  );
 
   const selectButton = keyboardCard?.querySelector('button');
   if (!selectButton) {
@@ -25,4 +38,5 @@ it('shows the selected product name after clicking its card button', async () =>
   fixture.detectChanges();
 
   expect(page.textContent).toContain('Selected: Keyboard');
+  http.verify();
 });
