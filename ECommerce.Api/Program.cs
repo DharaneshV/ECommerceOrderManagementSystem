@@ -1,4 +1,5 @@
 using ECommerce.Api.Data;
+using ECommerce.Api.Services;
 using Microsoft.EntityFrameworkCore;
 
 
@@ -15,7 +16,8 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(connectionString));
-
+builder.Services.AddScoped<ICategoryRepository, CategoryRepository>();
+builder.Services.AddScoped<CategoryService>();
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
