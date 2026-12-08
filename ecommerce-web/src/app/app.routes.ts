@@ -12,5 +12,9 @@ export const routes: Routes = [
   path: 'products/manage',
   loadComponent: () => import('./products/product-management-page')
     .then(module => module.ProductManagementPage),
-},
+  },
+  {
+    path: 'login',
+    loadComponent: () => import('./auth/login-page').then(module => module.LoginPage),
+  },
 ]
