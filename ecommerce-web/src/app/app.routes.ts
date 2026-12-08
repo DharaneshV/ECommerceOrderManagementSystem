@@ -20,4 +20,9 @@ export const routes: Routes = [
     path: 'login',
     loadComponent: () => import('./auth/login-page').then(module => module.LoginPage),
   },
+  {
+    path: 'register',
+    loadComponent: () =>
+      import('./auth/register-page').then(module => module.RegisterPage),
+  },
 ]

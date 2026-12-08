@@ -15,6 +15,13 @@ export class AuthService {
       .pipe(tap(response => this.token.set(response.accessToken)));
   }
 
+  register(email: string, password: string) {
+    return this.http.post<{ id: string; email: string }>(
+      '/api/auth/register',
+      { email, password },
+    );
+  }
+
   logout(): void {
     this.token.set(null);
   }
