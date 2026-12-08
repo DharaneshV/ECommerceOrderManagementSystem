@@ -1,20 +1,24 @@
 ﻿using ECommerce.Api.Models;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Identity.Client;
 
 namespace ECommerce.Api.Data
 {
-    public class AppDbContext : DbContext
-
+    public class AppDbContext : IdentityDbContext<IdentityUser>
     {
         public AppDbContext(DbContextOptions<AppDbContext> options)
             : base(options)
         {
         }
-            public DbSet<Category> Categories => Set<Category>();
-            public DbSet<Product> Products => Set<Product>();
+
+        public DbSet<Category> Categories => Set<Category>();
+        public DbSet<Product> Products => Set<Product>();
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
+            base.OnModelCreating(modelBuilder);
+
             modelBuilder.Entity<Category>()
                 .Property(category => category.Name)
                 .HasMaxLength(100);
@@ -30,17 +34,17 @@ namespace ECommerce.Api.Data
             modelBuilder.Entity<Product>()
                 .Property(product => product.Price)
                 .HasPrecision(18, 2);
+
             modelBuilder.Entity<Product>()
-            .ToTable(table => table.HasCheckConstraint(
-                "CK_Products_Price_NonNegative", "[Price] >= 0"));
+                .ToTable(table => table.HasCheckConstraint(
+                    "CK_Products_Price_NonNegative",
+                    "[Price] >= 0"));
 
             modelBuilder.Entity<Product>()
                 .HasOne<Category>()
                 .WithMany()
                 .HasForeignKey(product => product.CategoryId)
                 .OnDelete(DeleteBehavior.Restrict);
-
-
         }
     }
 }
