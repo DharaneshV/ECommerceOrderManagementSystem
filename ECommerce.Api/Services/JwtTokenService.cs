@@ -24,13 +24,20 @@ public sealed class JwtTokenService
         SigningKey = new SymmetricSecurityKey(keyBytes);
     }
 
-    public string CreateToken(string userId)
+    public string CreateToken(string userId, IEnumerable<string> roles)
     {
+        var claims = new List<Claim>
+    {
+        new(JwtRegisteredClaimNames.Sub, userId)
+    };
+
+        claims.AddRange(roles.Select(role => new Claim(ClaimTypes.Role, role)));
+
         var now = DateTime.UtcNow;
         var token = new JwtSecurityToken(
             issuer: Issuer,
             audience: Audience,
-            claims: new[] { new Claim(JwtRegisteredClaimNames.Sub, userId) },
+            claims: claims,
             notBefore: now,
             expires: now.AddMinutes(15),
             signingCredentials: new SigningCredentials(

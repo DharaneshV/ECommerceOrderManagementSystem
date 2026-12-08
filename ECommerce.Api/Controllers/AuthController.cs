@@ -67,7 +67,8 @@ public class AuthController(
 
             if (result.Succeeded)
             {
-                return Ok(new { accessToken = jwt.CreateToken(user.Id) });
+                var roles = await userManager.GetRolesAsync(user);
+                return Ok(new { accessToken = jwt.CreateToken(user.Id, roles) });
             }
         }
 

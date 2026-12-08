@@ -4,8 +4,10 @@ using Microsoft.EntityFrameworkCore;
 using System.ComponentModel.DataAnnotations;
 using ECommerce.Api.Services;
 using Microsoft.Data.SqlClient;
+using Microsoft.AspNetCore.Authorization;
 namespace ECommerce.Api.Controllers;
 
+[Authorize(Roles = "Admin")]
 [ApiController]
 [Route("api/categories")]
 public class CategoriesController(AppDbContext db, CategoryService service)

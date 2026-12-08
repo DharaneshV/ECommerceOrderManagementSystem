@@ -5,8 +5,10 @@ using System.ComponentModel.DataAnnotations;
 using ECommerce.Api.Models;
 using Microsoft.Data.SqlClient;
 using ECommerce.Api.Services;
+using Microsoft.AspNetCore.Authorization;
 namespace ECommerce.Api.Controllers;
 
+[Authorize(Roles = "Admin")]
 [ApiController]
 [Route("api/products")]
 public class ProductsController(AppDbContext db) : ControllerBase

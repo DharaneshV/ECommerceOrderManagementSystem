@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using ECommerce.Api.Data;
 using ECommerce.Api.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -50,7 +51,8 @@ builder.Services
             ValidateAudience = true,
             ValidAudience = JwtTokenService.Audience,
             ValidateLifetime = true,
-            ClockSkew = TimeSpan.FromSeconds(30)
+            ClockSkew = TimeSpan.FromSeconds(30),
+            RoleClaimType = ClaimTypes.Role
         };
     });
 
@@ -59,11 +61,41 @@ var app = builder.Build();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+
+    var adminEmail = app.Configuration["DevelopmentAdmin:Email"];
+    if (!string.IsNullOrWhiteSpace(adminEmail))
+    {
+        await using var scope = app.Services.CreateAsyncScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+        var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
+
+        var admin = await users.FindByEmailAsync(adminEmail.Trim())
+            ?? throw new InvalidOperationException(
+                "Register the development admin account before configuring its email.");
+
+        if (!await roles.RoleExistsAsync("Admin"))
+        {
+            EnsureSucceeded(await roles.CreateAsync(new IdentityRole("Admin")));
+        }
+
+        if (!await users.IsInRoleAsync(admin, "Admin"))
+        {
+            EnsureSucceeded(await users.AddToRoleAsync(admin, "Admin"));
+        }
+    }
 }
 
 app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
-
 app.MapControllers();
 app.Run();
+
+static void EnsureSucceeded(IdentityResult result)
+{
+    if (!result.Succeeded)
+    {
+        throw new InvalidOperationException(
+            string.Join("; ", result.Errors.Select(error => error.Description)));
+    }
+}
