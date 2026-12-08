@@ -1,12 +1,15 @@
-﻿using System.ComponentModel.DataAnnotations;
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.Data;
 using Microsoft.AspNetCore.Mvc;
+using System.ComponentModel.DataAnnotations;
 
 namespace ECommerce.Api.Controllers;
 
 [ApiController]
 [Route("api/auth")]
-public class AuthController(UserManager<IdentityUser> userManager) : ControllerBase
+public class AuthController(
+    UserManager<IdentityUser> userManager,
+    SignInManager<IdentityUser> signInManager) : ControllerBase
 {
     [HttpPost("register")]
     public async Task<ActionResult<RegisterResponse>> Register(
@@ -40,6 +43,24 @@ public class AuthController(UserManager<IdentityUser> userManager) : ControllerB
             StatusCodes.Status201Created,
             new RegisterResponse(user.Id, email));
     }
+    [HttpPost("login")]
+    public async Task<IActionResult> Login(LoginRequest request)
+    {
+        var user = await userManager.FindByEmailAsync(request.Email.Trim());
+
+        if (user is not null)
+        {
+            var result = await signInManager.CheckPasswordSignInAsync(
+                user, request.Password, lockoutOnFailure: true);
+
+            if (result.Succeeded)
+            {
+                return NoContent();
+            }
+        }
+
+        return Unauthorized(new { message = "Invalid email or password." });
+    }
 }
 
 public sealed record RegisterRequest(
@@ -47,3 +68,6 @@ public sealed record RegisterRequest(
     [Required] string Password);
 
 public sealed record RegisterResponse(string Id, string Email);
+public sealed record LoginRequest(
+    [Required, EmailAddress, StringLength(256)] string Email,
+    [Required] string Password);
