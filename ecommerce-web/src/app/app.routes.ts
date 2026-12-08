@@ -1,15 +1,18 @@
 import { Routes } from '@angular/router';
 import { CatalogPage } from './catalog/catalog-page';
+import { adminGuard } from './auth/admin.guard';
 
 export const routes: Routes = [
   { path: 'catalog', component: CatalogPage },
   {
   path: 'categories',
+  canActivate: [adminGuard],
   loadComponent: () =>
     import('./categories/category-page').then(module => module.CategoryPage),
 },
 {
   path: 'products/manage',
+  canActivate: [adminGuard],
   loadComponent: () => import('./products/product-management-page')
     .then(module => module.ProductManagementPage),
   },

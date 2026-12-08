@@ -20,7 +20,8 @@ public class AuthController(
     {
         return Ok(new
         {
-            userId = User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value
+            userId = User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value,
+            isAdmin = User.IsInRole("Admin")
         });
     }
     [HttpPost("register")]

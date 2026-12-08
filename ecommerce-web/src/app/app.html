@@ -341,4 +341,18 @@
 <!-- * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * -->
 
 
+<nav aria-label="Main navigation">
+  <a routerLink="/catalog">Catalog</a>
+  <a routerLink="/categories">Categories</a>
+  <a routerLink="/products/manage">Manage products</a>
+
+  @if (auth.accessToken()) {
+    <button type="button" (click)="auth.logout()" routerLink="/login">
+      Sign out
+    </button>
+  } @else {
+    <a routerLink="/login">Sign in</a>
+  }
+</nav>
+
 <router-outlet />
