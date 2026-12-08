@@ -2,15 +2,27 @@
 using Microsoft.AspNetCore.Identity.Data;
 using Microsoft.AspNetCore.Mvc;
 using System.ComponentModel.DataAnnotations;
-
+using System.IdentityModel.Tokens.Jwt;
+using ECommerce.Api.Services;
+using Microsoft.AspNetCore.Authorization;
 namespace ECommerce.Api.Controllers;
 
 [ApiController]
 [Route("api/auth")]
 public class AuthController(
     UserManager<IdentityUser> userManager,
-    SignInManager<IdentityUser> signInManager) : ControllerBase
+    SignInManager<IdentityUser> signInManager,
+    JwtTokenService jwt) : ControllerBase
 {
+    [Authorize]
+    [HttpGet("me")]
+    public IActionResult Me()
+    {
+        return Ok(new
+        {
+            userId = User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value
+        });
+    }
     [HttpPost("register")]
     public async Task<ActionResult<RegisterResponse>> Register(
         RegisterRequest request)
@@ -55,12 +67,13 @@ public class AuthController(
 
             if (result.Succeeded)
             {
-                return NoContent();
+                return Ok(new { accessToken = jwt.CreateToken(user.Id) });
             }
         }
 
         return Unauthorized(new { message = "Invalid email or password." });
     }
+    
 }
 
 public sealed record RegisterRequest(
