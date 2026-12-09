@@ -14,6 +14,8 @@ namespace ECommerce.Api.Data
 
         public DbSet<Category> Categories => Set<Category>();
         public DbSet<Product> Products => Set<Product>();
+        public DbSet<Cart> Carts => Set<Cart>();
+        public DbSet<CartItem> CartItems => Set<CartItem>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -45,6 +47,34 @@ namespace ECommerce.Api.Data
                 .WithMany()
                 .HasForeignKey(product => product.CategoryId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<Cart>(cart =>
+            {
+                cart.HasIndex(item => item.UserId).IsUnique();
+
+                cart.HasOne(item => item.User)
+                    .WithOne()
+                    .HasForeignKey<Cart>(item => item.UserId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<CartItem>(item =>
+            {
+                item.HasKey(line => new { line.CartId, line.ProductId });
+
+                item.HasOne(line => line.Cart)
+                    .WithMany(cart => cart.Items)
+                    .HasForeignKey(line => line.CartId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                item.HasOne(line => line.Product)
+                    .WithMany()
+                    .HasForeignKey(line => line.ProductId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                item.ToTable("CartItems", table => table.HasCheckConstraint(
+                    "CK_CartItems_Quantity_Positive", "[Quantity] > 0"));
+            });
         }
     }
 }
