@@ -25,4 +25,8 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./auth/register-page').then(module => module.RegisterPage),
   },
+  {
+    path: 'cart',
+    loadComponent: () => import('./cart/cart-page').then(module => module.CartPage),
+  },
 ]
