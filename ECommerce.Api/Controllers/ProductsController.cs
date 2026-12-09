@@ -29,6 +29,62 @@ public class ProductsController(AppDbContext db) : ControllerBase
 
         return Ok(products);
     }
+
+    [HttpGet("search")]
+    public async Task<ActionResult<ProductSearchResponse>> Search(
+        CancellationToken cancellationToken,
+        [FromQuery, StringLength(100)] string? search = null,
+        [FromQuery, Range(1, int.MaxValue)] int? categoryId = null,
+        [FromQuery] string sort = "name",
+        [FromQuery, Range(1, int.MaxValue)] int page = 1,
+        [FromQuery, Range(1, 50)] int pageSize = 10)
+    {
+        var query = db.Products.AsNoTracking();
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            query = query.Where(product => product.Name.Contains(term));
+        }
+
+        if (categoryId.HasValue)
+        {
+            query = query.Where(product => product.CategoryId == categoryId.Value);
+        }
+
+        if (sort is not ("name" or "price-asc" or "price-desc"))
+        {
+            ModelState.AddModelError(nameof(sort), "Use name, price-asc, or price-desc.");
+            return ValidationProblem(ModelState);
+        }
+
+        var ordered = sort switch
+        {
+            "price-asc" => query.OrderBy(product => product.Price),
+            "price-desc" => query.OrderByDescending(product => product.Price),
+            _ => query.OrderBy(product => product.Name)
+        };
+
+        var totalCount = await query.CountAsync(cancellationToken);
+        var offset = ((long)page - 1) * pageSize;
+
+        if (offset >= totalCount)
+        {
+            return Ok(new ProductSearchResponse(
+                Array.Empty<ProductResponse>(), totalCount, page, pageSize));
+        }
+
+        var items = await ordered
+            .ThenBy(product => product.Id)
+            .Skip((int)offset)
+            .Take(pageSize)
+            .Select(product => new ProductResponse(
+                product.Id, product.Name, product.Price, product.CategoryId))
+            .ToListAsync(cancellationToken);
+
+        return Ok(new ProductSearchResponse(items, totalCount, page, pageSize));
+    }
+
     [HttpGet("{id:int}")]
     public async Task<ActionResult<ProductResponse>> GetById(
     int id,
@@ -177,3 +233,9 @@ public sealed record CreateProductRequest(
 
 public sealed record ProductResponse(
     int Id, string Name, decimal Price, int CategoryId);
+
+public sealed record ProductSearchResponse(
+    IReadOnlyList<ProductResponse> Items,
+    int TotalCount,
+    int Page,
+    int PageSize);
