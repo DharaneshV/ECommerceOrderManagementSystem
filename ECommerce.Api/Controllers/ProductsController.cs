@@ -192,6 +192,11 @@ public class ProductsController(AppDbContext db) : ControllerBase
         {
             return NotFound();
         }
+        catch (DbUpdateException ex) when (
+            ex.InnerException is SqlException { Number: 547 })
+        {
+            return Conflict(new { message = "This product is referenced and cannot be deleted." });
+        }
         catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 547 })
         {
             return Conflict(new { message = "The product could not be saved. Check that the category still exists." });
@@ -221,6 +226,11 @@ public class ProductsController(AppDbContext db) : ControllerBase
         catch (DbUpdateConcurrencyException)
         {
             return NotFound();
+        }
+        catch (DbUpdateException ex) when (
+            ex.InnerException is SqlException { Number: 547 })
+        {
+            return Conflict(new { message = "This product is referenced and cannot be deleted." });
         }
 
         return NoContent();

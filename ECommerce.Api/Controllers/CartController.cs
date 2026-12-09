@@ -109,10 +109,52 @@ public class CartController(AppDbContext db) : ControllerBase
             return Conflict(new { message = "The cart changed concurrently. Try again." });
         }
     }
+
+    [HttpPut("items/{productId:int}")]
+    public async Task<IActionResult> UpdateQuantity(
+        int productId,
+        UpdateCartItemRequest request,
+        CancellationToken cancellationToken)
+    {
+        var userId = User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var affected = await db.CartItems
+            .Where(item => item.Cart.UserId == userId && item.ProductId == productId)
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(item => item.Quantity, request.Quantity),
+                cancellationToken);
+
+        return affected == 0 ? NotFound() : NoContent();
+    }
+
+    [HttpDelete("items/{productId:int}")]
+    public async Task<IActionResult> RemoveItem(
+        int productId,
+        CancellationToken cancellationToken)
+    {
+        var userId = User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        var affected = await db.CartItems
+            .Where(item => item.Cart.UserId == userId && item.ProductId == productId)
+            .ExecuteDeleteAsync(cancellationToken);
+
+        return affected == 0 ? NotFound() : NoContent();
+    }
 }
 
 public sealed record AddCartItemRequest(
     [Range(1, int.MaxValue)] int ProductId,
+    [Range(1, int.MaxValue)] int Quantity);
+
+public sealed record UpdateCartItemRequest(
     [Range(1, int.MaxValue)] int Quantity);
 
 public sealed record CartItemResponse(
