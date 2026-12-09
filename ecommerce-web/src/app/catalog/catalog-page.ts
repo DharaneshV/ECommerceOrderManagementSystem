@@ -1,7 +1,8 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { finalize } from 'rxjs';
+import { CartService } from '../cart/cart.service';
 import { ProductCard, type CatalogProduct } from './product-card';
 
 interface Category {
@@ -52,6 +53,13 @@ type Sort = 'name' | 'price-asc' | 'price-desc';
       <p role="alert">{{ categoryError() }}</p>
     }
 
+    @if (cartMessage()) {
+      <p role="status">{{ cartMessage() }}</p>
+    }
+    @if (cartError()) {
+      <p role="alert">{{ cartError() }}</p>
+    }
+
     @if (loading()) {
       <p role="status">Loading products…</p>
     } @else if (loadError()) {
@@ -62,6 +70,11 @@ type Sort = 'name' | 'price-asc' | 'price-desc';
           [product]="item"
           (selected)="selectedName.set($event)"
         />
+        <button type="button"
+                [disabled]="addingProductId() !== null"
+                (click)="addToCart(item)">
+          {{ addingProductId() === item.id ? 'Adding…' : 'Add to cart' }}
+        </button>
       } @empty {
         <p>No products match your filters.</p>
       }
@@ -82,6 +95,7 @@ type Sort = 'name' | 'price-asc' | 'price-desc';
 })
 export class CatalogPage implements OnInit {
   private readonly http = inject(HttpClient);
+  private readonly cart = inject(CartService);
   private readonly pageSize = 10;
   private filters = new HttpParams().set('sort', 'name');
 
@@ -91,6 +105,9 @@ export class CatalogPage implements OnInit {
   readonly loading = signal(false);
   readonly loadError = signal('');
   readonly categoryError = signal('');
+  readonly addingProductId = signal<number | null>(null);
+  readonly cartMessage = signal('');
+  readonly cartError = signal('');
   readonly page = signal(1);
   readonly totalCount = signal(0);
   readonly totalPages = computed(() =>
@@ -141,6 +158,30 @@ export class CatalogPage implements OnInit {
           this.page.set(response.page);
         },
         error: () => this.loadError.set('Could not load products. Apply filters to retry.'),
+      });
+  }
+
+  addToCart(product: CatalogProduct): void {
+    if (this.addingProductId() !== null) return;
+
+    this.addingProductId.set(product.id);
+    this.cartMessage.set('');
+    this.cartError.set('');
+
+    this.cart.addItem(product.id, 1)
+      .pipe(finalize(() => this.addingProductId.set(null)))
+      .subscribe({
+        next: () => this.cartMessage.set(`Added ${product.name} to your cart.`),
+        error: (response: HttpErrorResponse) => {
+          if (response.status === 401) {
+            this.cartError.set('Sign in to add products to your cart.');
+            return;
+          }
+
+          this.cartError.set(
+            response.error?.message || 'Could not add the product. Try again.',
+          );
+        },
       });
   }
 }
