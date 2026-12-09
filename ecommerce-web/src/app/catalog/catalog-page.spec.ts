@@ -18,8 +18,16 @@ it('shows the selected product name after clicking its card button', async () =>
 
   fixture.detectChanges();
 
-  const request = http.expectOne({ method: 'GET', url: '/api/products' });
-  request.flush([{ id: 2, name: 'Keyboard', price: 1299 }]);
+  http.expectOne({ method: 'GET', url: '/api/categories' }).flush([]);
+
+  http.expectOne(req => req.method === 'GET' && req.url === '/api/products/search')
+    .flush({
+      items: [{ id: 2, name: 'Keyboard', price: 1299, categoryId: 1 }],
+      totalCount: 1,
+      page: 1,
+      pageSize: 10,
+    });
+
   fixture.detectChanges();
 
   const page: HTMLElement = fixture.nativeElement;

@@ -1,37 +1,146 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { finalize } from 'rxjs';
 import { ProductCard, type CatalogProduct } from './product-card';
-import { HttpClient } from '@angular/common/http';
-import { Component, inject, OnInit, signal } from '@angular/core';
+
+interface Category {
+  id: number;
+  name: string;
+}
+
+interface ProductSearchResponse {
+  items: CatalogProduct[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+}
+
+type Sort = 'name' | 'price-asc' | 'price-desc';
+
 @Component({
   selector: 'app-catalog-page',
   standalone: true,
-  imports: [ProductCard],
+  imports: [FormsModule, ProductCard],
   template: `
     <h1>Product catalog</h1>
-    @if (loadError()) {
-  <p role="alert">{{ loadError() }}</p>
-}
 
-    @for (item of products(); track item.id) {
-      <app-product-card
-        [product]="item"
-        (selected)="selectedName.set($event)"
-      />
+    <form (ngSubmit)="applyFilters()">
+      <label for="catalog-search">Search products</label>
+      <input id="catalog-search" name="search" type="search"
+             [(ngModel)]="search" maxlength="100" />
+
+      <label for="catalog-category">Category</label>
+      <select id="catalog-category" name="categoryId" [(ngModel)]="categoryId">
+        <option [ngValue]="null">All categories</option>
+        @for (category of categories(); track category.id) {
+          <option [ngValue]="category.id">{{ category.name }}</option>
+        }
+      </select>
+
+      <label for="catalog-sort">Sort by</label>
+      <select id="catalog-sort" name="sort" [(ngModel)]="sort">
+        <option value="name">Name</option>
+        <option value="price-asc">Price: low to high</option>
+        <option value="price-desc">Price: high to low</option>
+      </select>
+
+      <button type="submit" [disabled]="loading()">Apply filters</button>
+    </form>
+
+    @if (categoryError()) {
+      <p role="alert">{{ categoryError() }}</p>
+    }
+
+    @if (loading()) {
+      <p role="status">Loading products…</p>
+    } @else if (loadError()) {
+      <p role="alert">{{ loadError() }}</p>
+    } @else {
+      @for (item of products(); track item.id) {
+        <app-product-card
+          [product]="item"
+          (selected)="selectedName.set($event)"
+        />
+      } @empty {
+        <p>No products match your filters.</p>
+      }
+
+      @if (totalPages() > 1) {
+        <nav aria-label="Catalog pages">
+          <button type="button" [disabled]="page() <= 1"
+                  (click)="loadProducts(page() - 1)">Previous</button>
+          <span>Page {{ page() }} of {{ totalPages() }}</span>
+          <button type="button" [disabled]="page() >= totalPages()"
+                  (click)="loadProducts(page() + 1)">Next</button>
+        </nav>
+      }
     }
 
     <p>Selected: {{ selectedName() }}</p>
   `,
 })
 export class CatalogPage implements OnInit {
-private readonly http = inject(HttpClient);
+  private readonly http = inject(HttpClient);
+  private readonly pageSize = 10;
+  private filters = new HttpParams().set('sort', 'name');
 
-readonly products = signal<CatalogProduct[]>([]);
-readonly selectedName = signal('None');
-readonly loadError = signal('');
+  readonly products = signal<CatalogProduct[]>([]);
+  readonly categories = signal<Category[]>([]);
+  readonly selectedName = signal('None');
+  readonly loading = signal(false);
+  readonly loadError = signal('');
+  readonly categoryError = signal('');
+  readonly page = signal(1);
+  readonly totalCount = signal(0);
+  readonly totalPages = computed(() =>
+    Math.ceil(this.totalCount() / this.pageSize),
+  );
 
-ngOnInit(): void {
-  this.http.get<CatalogProduct[]>('/api/products').subscribe({
-    next: products => this.products.set(products),
-    error: () => this.loadError.set('Could not load products.'),
-  });
-}
+  search = '';
+  categoryId: number | null = null;
+  sort: Sort = 'name';
+
+  ngOnInit(): void {
+    this.http.get<Category[]>('/api/categories').subscribe({
+      next: categories => this.categories.set(categories),
+      error: () => this.categoryError.set('Could not load category filters.'),
+    });
+
+    this.loadProducts(1);
+  }
+
+  applyFilters(): void {
+    if (this.loading()) return;
+
+    let filters = new HttpParams().set('sort', this.sort);
+    const term = this.search.trim();
+
+    if (term) filters = filters.set('search', term);
+    if (this.categoryId !== null) {
+      filters = filters.set('categoryId', this.categoryId);
+    }
+
+    this.filters = filters;
+    this.loadProducts(1);
+  }
+
+  loadProducts(page: number): void {
+    if (this.loading()) return;
+
+    const params = this.filters.set('page', page).set('pageSize', this.pageSize);
+    this.loading.set(true);
+    this.loadError.set('');
+
+    this.http.get<ProductSearchResponse>('/api/products/search', { params })
+      .pipe(finalize(() => this.loading.set(false)))
+      .subscribe({
+        next: response => {
+          this.products.set(response.items);
+          this.totalCount.set(response.totalCount);
+          this.page.set(response.page);
+        },
+        error: () => this.loadError.set('Could not load products. Apply filters to retry.'),
+      });
+  }
 }
