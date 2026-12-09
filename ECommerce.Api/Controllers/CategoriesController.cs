@@ -13,6 +13,7 @@ namespace ECommerce.Api.Controllers;
 public class CategoriesController(AppDbContext db, CategoryService service)
     : ControllerBase
 {
+    [AllowAnonymous]
     [HttpGet]
     public async Task<ActionResult<List<CategoryResponse>>> GetAll(
         CancellationToken cancellationToken)
@@ -25,6 +26,7 @@ public class CategoriesController(AppDbContext db, CategoryService service)
         return Ok(categories);
     }
 
+    [AllowAnonymous]
     [HttpGet("{id:int}")]
     public async Task<ActionResult<CategoryResponse>> GetById(
     int id,

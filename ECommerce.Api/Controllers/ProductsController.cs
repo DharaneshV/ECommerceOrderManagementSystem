@@ -13,6 +13,7 @@ namespace ECommerce.Api.Controllers;
 [Route("api/products")]
 public class ProductsController(AppDbContext db) : ControllerBase
 {
+    [AllowAnonymous]
     [HttpGet]
     public async Task<IActionResult> Get(CancellationToken cancellationToken)
     {
@@ -30,6 +31,7 @@ public class ProductsController(AppDbContext db) : ControllerBase
         return Ok(products);
     }
 
+    [AllowAnonymous]
     [HttpGet("search")]
     public async Task<ActionResult<ProductSearchResponse>> Search(
         CancellationToken cancellationToken,
@@ -85,6 +87,7 @@ public class ProductsController(AppDbContext db) : ControllerBase
         return Ok(new ProductSearchResponse(items, totalCount, page, pageSize));
     }
 
+    [AllowAnonymous]
     [HttpGet("{id:int}")]
     public async Task<ActionResult<ProductResponse>> GetById(
     int id,
