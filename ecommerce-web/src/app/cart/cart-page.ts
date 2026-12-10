@@ -52,6 +52,10 @@ import { CartService, type Cart } from './cart.service';
         </ul>
 
         <p><strong>Total: {{ current.total | number:'1.2-2' }}</strong></p>
+
+        @if (!busy()) {
+          <a routerLink="/checkout">Proceed to checkout</a>
+        }
       } @else {
         <p>Your cart is empty.</p>
       }

@@ -348,6 +348,7 @@
   <a routerLink="/products/manage">Manage products</a>
 
   @if (auth.accessToken()) {
+    <a routerLink="/orders">My orders</a>
     <button type="button" (click)="auth.logout()" routerLink="/login">
       Sign out
     </button>

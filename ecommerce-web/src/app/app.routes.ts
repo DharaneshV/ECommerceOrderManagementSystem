@@ -29,4 +29,14 @@ export const routes: Routes = [
     path: 'cart',
     loadComponent: () => import('./cart/cart-page').then(module => module.CartPage),
   },
+  {
+    path: 'checkout',
+    loadComponent: () =>
+      import('./orders/checkout-page').then(module => module.CheckoutPage),
+  },
+  {
+    path: 'orders',
+    loadComponent: () =>
+      import('./orders/order-history-page').then(module => module.OrderHistoryPage),
+  },
 ]
