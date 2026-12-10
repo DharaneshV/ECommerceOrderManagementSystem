@@ -16,6 +16,9 @@ namespace ECommerce.Api.Data
         public DbSet<Product> Products => Set<Product>();
         public DbSet<Cart> Carts => Set<Cart>();
         public DbSet<CartItem> CartItems => Set<CartItem>();
+        public DbSet<Order> Orders => Set<Order>();
+        public DbSet<OrderItem> OrderItems => Set<OrderItem>();
+        public DbSet<Payment> Payments => Set<Payment>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -74,6 +77,52 @@ namespace ECommerce.Api.Data
 
                 item.ToTable("CartItems", table => table.HasCheckConstraint(
                     "CK_CartItems_Quantity_Positive", "[Quantity] > 0"));
+            });
+
+            modelBuilder.Entity<Order>(order =>
+            {
+                order.HasOne(item => item.User)
+                    .WithMany()
+                    .HasForeignKey(item => item.UserId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                order.HasIndex(item => new { item.UserId, item.CreatedAtUtc });
+            });
+
+            modelBuilder.Entity<OrderItem>(item =>
+            {
+                item.HasKey(line => new { line.OrderId, line.ProductId });
+
+                item.HasOne(line => line.Order)
+                    .WithMany(order => order.Items)
+                    .HasForeignKey(line => line.OrderId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                item.Property(line => line.ProductName).HasMaxLength(100);
+                item.Property(line => line.UnitPrice).HasPrecision(18, 2);
+
+                item.ToTable("OrderItems", table =>
+                {
+                    table.HasCheckConstraint(
+                        "CK_OrderItems_Quantity_Positive", "[Quantity] > 0");
+                    table.HasCheckConstraint(
+                        "CK_OrderItems_UnitPrice_NonNegative", "[UnitPrice] >= 0");
+                });
+            });
+
+            modelBuilder.Entity<Payment>(payment =>
+            {
+                payment.HasKey(item => item.OrderId);
+
+                payment.HasOne(item => item.Order)
+                    .WithOne(order => order.Payment)
+                    .HasForeignKey<Payment>(item => item.OrderId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                payment.Property(item => item.Amount).HasPrecision(18, 2);
+
+                payment.ToTable("Payments", table => table.HasCheckConstraint(
+                    "CK_Payments_Amount_NonNegative", "[Amount] >= 0"));
             });
         }
     }

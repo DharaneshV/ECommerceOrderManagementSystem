@@ -1,4 +1,4 @@
-﻿using ECommerce.Api.Data;
+using ECommerce.Api.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.ComponentModel.DataAnnotations;
