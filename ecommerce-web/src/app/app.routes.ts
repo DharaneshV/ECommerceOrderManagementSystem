@@ -39,4 +39,10 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./orders/order-history-page').then(module => module.OrderHistoryPage),
   },
+  {
+    path: 'admin/dashboard',
+    canActivate: [adminGuard],
+    loadComponent: () =>
+      import('./admin/admin-dashboard-page').then(module => module.AdminDashboardPage),
+  },
 ]
