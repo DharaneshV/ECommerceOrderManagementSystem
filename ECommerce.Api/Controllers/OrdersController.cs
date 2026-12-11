@@ -85,6 +85,29 @@ public class OrdersController(
             db.Orders.Add(order);
             await db.SaveChangesAsync(cancellationToken);
 
+            foreach (var item in cartItems)
+            {
+                var affected = await db.Inventory
+                    .Where(stock => stock.ProductId == item.ProductId &&
+                                    stock.QuantityOnHand >= item.Quantity)
+                    .ExecuteUpdateAsync(
+                        setters => setters.SetProperty(
+                            stock => stock.QuantityOnHand,
+                            stock => stock.QuantityOnHand - item.Quantity),
+                        cancellationToken);
+
+                if (affected == 0)
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+
+                    return Conflict(new
+                    {
+                        message = $"Insufficient stock for {item.Product.Name}.",
+                        productId = item.ProductId
+                    });
+                }
+            }
+
             if (request.SimulateDecline)
             {
                 await transaction.RollbackAsync(cancellationToken);

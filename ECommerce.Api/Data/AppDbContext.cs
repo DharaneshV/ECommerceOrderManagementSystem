@@ -19,6 +19,7 @@ namespace ECommerce.Api.Data
         public DbSet<Order> Orders => Set<Order>();
         public DbSet<OrderItem> OrderItems => Set<OrderItem>();
         public DbSet<Payment> Payments => Set<Payment>();
+        public DbSet<InventoryItem> Inventory => Set<InventoryItem>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -123,6 +124,21 @@ namespace ECommerce.Api.Data
 
                 payment.ToTable("Payments", table => table.HasCheckConstraint(
                     "CK_Payments_Amount_NonNegative", "[Amount] >= 0"));
+            });
+
+            modelBuilder.Entity<InventoryItem>(inventory =>
+            {
+                inventory.HasKey(item => item.ProductId);
+
+                inventory.HasOne(item => item.Product)
+                    .WithOne()
+                    .HasForeignKey<InventoryItem>(item => item.ProductId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                inventory.Property(item => item.RowVersion).IsRowVersion();
+
+                inventory.ToTable("Inventory", table => table.HasCheckConstraint(
+                    "CK_Inventory_QuantityOnHand_NonNegative", "[QuantityOnHand] >= 0"));
             });
         }
     }
