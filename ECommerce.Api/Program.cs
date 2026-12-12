@@ -8,15 +8,41 @@ using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
+const string AngularCorsPolicy = "Angular";
+
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddAuthorization();
 
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
-    ?? throw new InvalidOperationException("DefaultConnection is missing.");
+builder.Services.AddProblemDetails(options =>
+{
+    options.CustomizeProblemDetails = context =>
+    {
+        context.ProblemDetails.Extensions["requestId"] = context.HttpContext.TraceIdentifier;
+    };
+});
 
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(connectionString));
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy(AngularCorsPolicy, policy =>
+    {
+        var origins = builder.Configuration.GetSection("Cors:AllowedOrigins")
+            .Get<string[]>() ?? Array.Empty<string>();
+
+        policy.WithOrigins(origins)
+            .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE")
+            .WithHeaders("Authorization", "Content-Type");
+    });
+});
+
+builder.Services.AddDbContext<AppDbContext>((services, options) =>
+{
+    var configuration = services.GetRequiredService<IConfiguration>();
+    var connectionString = configuration.GetConnectionString("DefaultConnection")
+        ?? throw new InvalidOperationException("DefaultConnection is missing.");
+
+    options.UseSqlServer(connectionString);
+});
 
 builder.Services.AddScoped<ICategoryRepository, CategoryRepository>();
 builder.Services.AddScoped<CategoryService>();
@@ -30,15 +56,22 @@ builder.Services
     .AddEntityFrameworkStores<AppDbContext>()
     .AddSignInManager();
 
-var signingKey = builder.Configuration["Jwt:SigningKey"]
-    ?? throw new InvalidOperationException("Jwt:SigningKey is missing.");
+builder.Services.AddSingleton<JwtTokenService>(services =>
+{
+    var configuration = services.GetRequiredService<IConfiguration>();
+    var signingKey = configuration["Jwt:SigningKey"]
+        ?? throw new InvalidOperationException("Jwt:SigningKey is missing.");
 
-var jwt = new JwtTokenService(signingKey);
-builder.Services.AddSingleton(jwt);
+    return new JwtTokenService(signingKey);
+});
 
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer(options =>
+    .AddJwtBearer();
+
+builder.Services
+    .AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+    .Configure<JwtTokenService>((options, jwt) =>
     {
         options.MapInboundClaims = false;
         options.TokenValidationParameters = new TokenValidationParameters
@@ -57,6 +90,11 @@ builder.Services
     });
 
 var app = builder.Build();
+
+app.UseExceptionHandler(new ExceptionHandlerOptions
+{
+    SuppressDiagnosticsCallback = _ => false
+});
 
 if (app.Environment.IsDevelopment())
 {
@@ -86,6 +124,8 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseRouting();
+app.UseCors(AngularCorsPolicy);
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
@@ -99,3 +139,5 @@ static void EnsureSucceeded(IdentityResult result)
             string.Join("; ", result.Errors.Select(error => error.Description)));
     }
 }
+
+public partial class Program { }
