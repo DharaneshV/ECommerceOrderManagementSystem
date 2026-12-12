@@ -4,6 +4,7 @@ import { Component, inject, isDevMode, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { CartService, type Cart } from '../cart/cart.service';
+import { apiErrorMessage } from '../shared/api-error';
 import { OrdersService, type OrderDetails } from './orders.service';
 
 @Component({
@@ -19,6 +20,10 @@ import { OrdersService, type OrderDetails } from './orders.service';
 
     @if (signInRequired()) {
       <a routerLink="/login">Sign in</a>
+    }
+
+    @if (error() && !cart() && !order() && !loading() && !signInRequired()) {
+      <button type="button" (click)="loadCart()">Retry loading cart</button>
     }
 
     @if (loading()) {
@@ -69,6 +74,14 @@ export class CheckoutPage implements OnInit {
   readonly signInRequired = signal(false);
 
   ngOnInit(): void {
+    this.loadCart();
+  }
+
+  loadCart(): void {
+    this.loading.set(true);
+    this.error.set('');
+    this.signInRequired.set(false);
+
     this.carts.getCart()
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
@@ -102,7 +115,6 @@ export class CheckoutPage implements OnInit {
       return;
     }
 
-    const message = response.error?.message;
-    this.error.set(typeof message === 'string' ? message : fallback);
+    this.error.set(apiErrorMessage(response, fallback));
   }
 }

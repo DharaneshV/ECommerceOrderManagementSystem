@@ -3,6 +3,7 @@ import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { CartService } from '../cart/cart.service';
+import { apiErrorMessage } from '../shared/api-error';
 import { ProductCard, type CatalogProduct } from './product-card';
 
 interface Category {
@@ -157,7 +158,9 @@ export class CatalogPage implements OnInit {
           this.totalCount.set(response.totalCount);
           this.page.set(response.page);
         },
-        error: () => this.loadError.set('Could not load products. Apply filters to retry.'),
+        error: response => this.loadError.set(
+          apiErrorMessage(response, 'Could not load products. Apply filters to retry.'),
+        ),
       });
   }
 
@@ -179,7 +182,7 @@ export class CatalogPage implements OnInit {
           }
 
           this.cartError.set(
-            response.error?.message || 'Could not add the product. Try again.',
+            apiErrorMessage(response, 'Could not add the product. Try again.'),
           );
         },
       });

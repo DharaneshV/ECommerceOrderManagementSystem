@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { finalize, forkJoin } from 'rxjs';
+import { apiErrorMessage } from '../shared/api-error';
 import {
   AdminInventoryService,
   type AdminDashboard,
@@ -63,7 +64,7 @@ import {
                 </tr>
               </thead>
               <tbody>
-                @for (row of inventory(); track row.productId) {
+                @for (row of inventory(); track row.productId + ':' + (row.rowVersion ?? 'new')) {
                   <tr>
                     <th scope="row">{{ row.name }}</th>
                     <td>
@@ -218,6 +219,6 @@ export class AdminDashboardPage implements OnInit {
       return;
     }
 
-    this.error.set(fallback);
+    this.error.set(apiErrorMessage(response, fallback));
   }
 }

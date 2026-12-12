@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
+import { apiErrorMessage } from '../shared/api-error';
 import {
   OrdersService,
   type OrderDetails,
@@ -21,6 +22,10 @@ import {
     }
     @if (signInRequired()) {
       <a routerLink="/login">Sign in</a>
+    }
+
+    @if (error() && !orders() && !loading() && !signInRequired()) {
+      <button type="button" (click)="loadOrders()">Retry loading orders</button>
     }
 
     @if (loading()) {
@@ -73,6 +78,14 @@ export class OrderHistoryPage implements OnInit {
   readonly signInRequired = signal(false);
 
   ngOnInit(): void {
+    this.loadOrders();
+  }
+
+  loadOrders(): void {
+    this.loading.set(true);
+    this.error.set('');
+    this.signInRequired.set(false);
+
     this.service.getOrders()
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
@@ -105,6 +118,6 @@ export class OrderHistoryPage implements OnInit {
       return;
     }
 
-    this.error.set(fallback);
+    this.error.set(apiErrorMessage(response, fallback));
   }
 }

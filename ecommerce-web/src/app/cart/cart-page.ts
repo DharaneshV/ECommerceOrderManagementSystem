@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { finalize, type Observable } from 'rxjs';
+import { apiErrorMessage } from '../shared/api-error';
 import { CartService, type Cart } from './cart.service';
 
 @Component({
@@ -22,6 +23,10 @@ import { CartService, type Cart } from './cart.service';
 
     @if (signInRequired()) {
       <a routerLink="/login">Sign in</a>
+    }
+
+    @if (error() && !cart() && !busy() && !signInRequired()) {
+      <button type="button" (click)="loadCart()">Retry loading cart</button>
     }
 
     @if (cart(); as current) {
@@ -89,7 +94,7 @@ export class CartPage implements OnInit {
     this.save(this.service.removeItem(productId));
   }
 
-  private loadCart(): void {
+  loadCart(): void {
     this.busy.set(true);
     this.error.set('');
     this.signInRequired.set(false);
@@ -128,6 +133,6 @@ export class CartPage implements OnInit {
       return;
     }
 
-    this.error.set(message);
+    this.error.set(apiErrorMessage(response, message));
   }
 }
