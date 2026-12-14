@@ -1,0 +1,32 @@
+:host { display: block; min-height: 100vh; }
+.site-header { background: #fff; border-bottom: 1px solid var(--border); }
+
+.header-content, .page-frame {
+  width: min(100% - 2rem, 74rem);
+  margin-inline: auto;
+}
+
+.header-content, nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .4rem .8rem;
+}
+
+.header-content { justify-content: space-between; padding-block: .75rem; }
+.brand { color: var(--ink); font-weight: 800; text-decoration: none; }
+nav a { padding: .5rem .65rem; border-radius: .45rem; text-decoration: none; }
+nav a.active { background: #e6efe9; color: #173b2d; font-weight: 700; }
+nav button { background: transparent; color: var(--accent); border-color: var(--border); }
+.page-frame { padding-block: clamp(1.5rem, 4vw, 3.5rem); }
+
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -5rem;
+  z-index: 2;
+  background: #fff;
+  padding: .6rem;
+}
+
+.skip-link:focus { top: 1rem; }

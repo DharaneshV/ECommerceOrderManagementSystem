@@ -21,8 +21,10 @@ describe('App', () => {
   it('should render main navigation', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('nav[aria-label="Main navigation"]')?.textContent)
-      .toContain('Catalog');
+
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelector('nav[aria-label="Main navigation"]')?.textContent)
+      .toContain('Sign in');
+    expect(page.querySelector('a[href="/admin/dashboard"]')).toBeNull();
   });
 });

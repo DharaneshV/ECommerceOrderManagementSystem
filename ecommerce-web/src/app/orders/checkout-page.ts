@@ -31,7 +31,7 @@ import { OrdersService, type OrderDetails } from './orders.service';
     } @else if (order(); as confirmed) {
       <p role="status">Order #{{ confirmed.id }} confirmed.</p>
       <p>Total: {{ confirmed.total | number:'1.2-2' }}</p>
-      <a routerLink="/orders">View order history</a>
+      <a class="action-link" routerLink="/orders">View order history</a>
     } @else if (cart(); as current) {
       @if (current.items.length) {
         <ul>

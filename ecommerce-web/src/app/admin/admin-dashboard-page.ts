@@ -15,7 +15,7 @@ import {
   standalone: true,
   imports: [DecimalPipe, RouterLink],
   template: `
-    <main>
+    <section class="dashboard-content">
       <header>
         <h1>Admin dashboard</h1>
         <button type="button" [disabled]="busy()" (click)="load()">
@@ -103,11 +103,11 @@ import {
           </div>
         </section>
       }
-    </main>
+    </section>
   `,
   styles: `
     :host { display: block; }
-    main { max-width: 72rem; margin: 0 auto; padding: 1.5rem; }
+    .dashboard-content { max-width: 72rem; margin: 0 auto; padding: 1.5rem; }
     header, form { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
     header { justify-content: space-between; }
     .metrics {

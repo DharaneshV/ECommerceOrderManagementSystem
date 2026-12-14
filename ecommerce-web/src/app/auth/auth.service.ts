@@ -1,18 +1,24 @@
 import { HttpClient } from '@angular/common/http';
-import { inject, Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
 import { tap } from 'rxjs';
+
+interface LoginResponse {
+  accessToken: string;
+  isAdmin: boolean;
+}
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
-  private readonly token = signal<string | null>(null);
+  private readonly session = signal<LoginResponse | null>(null);
 
-  readonly accessToken = this.token.asReadonly();
+  readonly accessToken = computed(() => this.session()?.accessToken ?? null);
+  readonly isAdmin = computed(() => this.session()?.isAdmin === true);
 
   login(email: string, password: string) {
     return this.http
-      .post<{ accessToken: string }>('/api/auth/login', { email, password })
-      .pipe(tap(response => this.token.set(response.accessToken)));
+      .post<LoginResponse>('/api/auth/login', { email, password })
+      .pipe(tap(response => this.session.set(response)));
   }
 
   register(email: string, password: string) {
@@ -23,6 +29,6 @@ export class AuthService {
   }
 
   logout(): void {
-    this.token.set(null);
+    this.session.set(null);
   }
 }
