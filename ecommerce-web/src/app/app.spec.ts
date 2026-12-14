@@ -23,6 +23,7 @@ describe('App', () => {
     await fixture.whenStable();
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('nav[aria-label="Main navigation"]')?.textContent)
-      .toContain('Catalog');
+      .toContain('Sign in');
+    expect(compiled.querySelector('a[href="/admin/dashboard"]')).toBeNull();
   });
 });

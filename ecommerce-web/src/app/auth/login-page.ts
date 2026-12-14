@@ -1,18 +1,18 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService } from './auth.service';
 
 @Component({
   selector: 'app-login-page',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, RouterLink],
   template: `
     <h1>Sign in</h1>
 
-    <form #form="ngForm" (ngSubmit)="login()">
+    <form #form="ngForm" (ngSubmit)="login(form.valid === true)">
       <label for="email">Email</label>
       <input id="email" name="email" type="email" autocomplete="username"
              [(ngModel)]="email" required email />
@@ -29,6 +29,7 @@ import { AuthService } from './auth.service';
     @if (error()) {
       <p role="alert">{{ error() }}</p>
     }
+    <p class="auth-alternative">New here? <a routerLink="/register">Create an account</a></p>
   `,
 })
 export class LoginPage {
@@ -41,8 +42,8 @@ export class LoginPage {
   email = '';
   password = '';
 
-  login(): void {
-    if (this.submitting()) return;
+  login(valid: boolean): void {
+    if (!valid || !this.email.trim() || this.submitting()) return;
 
     this.submitting.set(true);
     this.error.set('');
@@ -50,7 +51,9 @@ export class LoginPage {
     this.auth.login(this.email.trim(), this.password)
       .pipe(finalize(() => this.submitting.set(false)))
       .subscribe({
-        next: () => { void this.router.navigateByUrl('/catalog'); },
+        next: ({ isAdmin }) => {
+          void this.router.navigateByUrl(isAdmin ? '/admin/dashboard' : '/catalog');
+        },
         error: (response: HttpErrorResponse) => {
           this.error.set(response.status === 401
             ? 'Invalid email or password.'

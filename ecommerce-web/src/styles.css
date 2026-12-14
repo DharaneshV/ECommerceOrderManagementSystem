@@ -1,1 +1,114 @@
-/* You can add global styles to this file, and also import other style files */
+:root {
+  color-scheme: light;
+  --ink: #182622;
+  --muted: #495b53;
+  --accent: #235744;
+  --border: #ccd9d0;
+  --surface: #fff;
+  color: var(--ink);
+  font: 100%/1.55 system-ui, sans-serif;
+  background: #f2f6f2;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; }
+h1, h2 { line-height: 1.15; overflow-wrap: anywhere; }
+h1 { font-size: clamp(1.8rem, 4vw, 2.85rem); margin: 0 0 1.4rem; }
+h2 { font-size: clamp(1.12rem, 2vw, 1.45rem); }
+p { overflow-wrap: anywhere; }
+a { color: var(--accent); text-underline-offset: .2em; }
+:focus-visible { outline: 3px solid #306b9d; outline-offset: 3px; }
+input, select, button { font: inherit; max-width: 100%; }
+input, select {
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid #83978a;
+  border-radius: .48rem;
+  padding: .55rem .7rem;
+  min-width: 0;
+}
+button, .action-link {
+  display: inline-block;
+  padding: .55rem .9rem;
+  border: 1px solid transparent;
+  border-radius: .52rem;
+  background: var(--accent);
+  color: white;
+  font-weight: 650;
+  cursor: pointer;
+  text-decoration: none;
+}
+button:disabled { background: #e3ece6; color: #45594e; cursor: default; }
+label { font-weight: 650; }
+[role="alert"], [role="status"] {
+  padding: .7rem .85rem;
+  border-radius: .5rem;
+  background: #e5efe8;
+}
+[role="alert"] { color: #7a231b; background: #fbeae7; }
+app-login-page, app-register-page {
+  display: block;
+  width: min(100%, 29rem);
+  margin: clamp(1rem, 5vh, 4rem) auto;
+  padding: clamp(1.25rem, 5vw, 2.5rem);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 1.25rem;
+  box-shadow: 0 14px 44px #20382d12;
+}
+app-login-page form, app-register-page form,
+app-product-management-page > form, app-category-page > form {
+  display: grid;
+  gap: .6rem;
+}
+app-login-page button, app-register-page button { margin-top: .65rem; }
+.auth-alternative { margin: 1.25rem 0 0; color: var(--muted); }
+.catalog-filters {
+  display: flex;
+  align-items: end;
+  gap: .75rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.25rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: .85rem;
+  background: var(--surface);
+}
+.filter-field { display: grid; flex: 1 1 11rem; gap: .35rem; }
+.product-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 1rem;
+}
+.product-tile, app-cart-page li, app-checkout-page li,
+app-order-history-page li, app-order-history-page section,
+app-category-page li, app-product-management-page li,
+app-product-management-page > form, app-category-page > form,
+app-admin-dashboard-page .metrics > div, app-admin-dashboard-page .table-scroll {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: .8rem;
+  padding: 1rem;
+}
+.product-tile { display: grid; align-content: space-between; gap: .65rem; }
+.product-tile h2 { margin: 0; }
+.product-tile article button { background: #e6efe9; color: var(--accent); }
+app-catalog-page nav { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin: 1rem 0; }
+app-cart-page ul, app-checkout-page ul, app-order-history-page ul,
+app-category-page ul, app-product-management-page ul {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: .65rem;
+}
+app-cart-page li button, app-category-page li button,
+app-product-management-page li button, app-order-history-page li button {
+  margin: .4rem .35rem .15rem 0;
+}
+app-cart-page input { width: 7rem; margin: .35rem; }
+app-category-page > form, app-product-management-page > form { max-width: 34rem; }
+app-admin-dashboard-page .table-scroll { max-width: 100%; }
+.action-link { margin: .35rem .65rem .35rem 0; }
+@media (max-width: 38rem) {
+  .catalog-filters > button { width: 100%; }
+  app-cart-page li label { display: block; }
+}

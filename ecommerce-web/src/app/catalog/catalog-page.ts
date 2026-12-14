@@ -27,25 +27,25 @@ type Sort = 'name' | 'price-asc' | 'price-desc';
   template: `
     <h1>Product catalog</h1>
 
-    <form (ngSubmit)="applyFilters()">
-      <label for="catalog-search">Search products</label>
+    <form class="catalog-filters" (ngSubmit)="applyFilters()">
+      <div class="filter-field"><label for="catalog-search">Search products</label>
       <input id="catalog-search" name="search" type="search"
-             [(ngModel)]="search" maxlength="100" />
+             [(ngModel)]="search" maxlength="100" /></div>
 
-      <label for="catalog-category">Category</label>
+      <div class="filter-field"><label for="catalog-category">Category</label>
       <select id="catalog-category" name="categoryId" [(ngModel)]="categoryId">
         <option [ngValue]="null">All categories</option>
         @for (category of categories(); track category.id) {
           <option [ngValue]="category.id">{{ category.name }}</option>
         }
-      </select>
+      </select></div>
 
-      <label for="catalog-sort">Sort by</label>
+      <div class="filter-field"><label for="catalog-sort">Sort by</label>
       <select id="catalog-sort" name="sort" [(ngModel)]="sort">
         <option value="name">Name</option>
         <option value="price-asc">Price: low to high</option>
         <option value="price-desc">Price: high to low</option>
-      </select>
+      </select></div>
 
       <button type="submit" [disabled]="loading()">Apply filters</button>
     </form>
@@ -66,7 +66,9 @@ type Sort = 'name' | 'price-asc' | 'price-desc';
     } @else if (loadError()) {
       <p role="alert">{{ loadError() }}</p>
     } @else {
+      <div class="product-grid">
       @for (item of products(); track item.id) {
+        <div class="product-tile">
         <app-product-card
           [product]="item"
           (selected)="selectedName.set($event)"
@@ -76,9 +78,11 @@ type Sort = 'name' | 'price-asc' | 'price-desc';
                 (click)="addToCart(item)">
           {{ addingProductId() === item.id ? 'Adding…' : 'Add to cart' }}
         </button>
+        </div>
       } @empty {
         <p>No products match your filters.</p>
       }
+      </div>
 
       @if (totalPages() > 1) {
         <nav aria-label="Catalog pages">

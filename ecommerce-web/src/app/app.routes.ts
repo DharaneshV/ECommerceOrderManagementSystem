@@ -1,10 +1,11 @@
 import { Routes } from '@angular/router';
 import { CatalogPage } from './catalog/catalog-page';
+import { signedInGuard } from './auth/signed-in.guard';
 import { adminGuard } from './auth/admin.guard';
 
 export const routes: Routes = [
-  { path: '', redirectTo: 'catalog', pathMatch: 'full' },
-  { path: 'catalog', component: CatalogPage },
+  { path: '', redirectTo: 'login', pathMatch: 'full' },
+  { path: 'catalog', canActivate: [signedInGuard], component: CatalogPage },
   {
   path: 'categories',
   canActivate: [adminGuard],
@@ -28,15 +29,18 @@ export const routes: Routes = [
   },
   {
     path: 'cart',
+    canActivate: [signedInGuard],
     loadComponent: () => import('./cart/cart-page').then(module => module.CartPage),
   },
   {
     path: 'checkout',
+    canActivate: [signedInGuard],
     loadComponent: () =>
       import('./orders/checkout-page').then(module => module.CheckoutPage),
   },
   {
     path: 'orders',
+    canActivate: [signedInGuard],
     loadComponent: () =>
       import('./orders/order-history-page').then(module => module.OrderHistoryPage),
   },
@@ -46,4 +50,5 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./admin/admin-dashboard-page').then(module => module.AdminDashboardPage),
   },
-]
+  { path: '**', redirectTo: '' },
+];

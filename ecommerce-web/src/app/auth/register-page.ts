@@ -51,7 +51,7 @@ function getValidationMessages(error: unknown): string[] {
       </ul>
     }
 
-    <a routerLink="/login">Already have an account? Sign in</a>
+    <p class="auth-alternative">Already have an account? <a routerLink="/login">Sign in</a></p>
   `,
 })
 export class RegisterPage {
