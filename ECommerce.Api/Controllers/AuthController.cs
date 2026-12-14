@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.Data;
 using Microsoft.AspNetCore.Mvc;
 using System.ComponentModel.DataAnnotations;
@@ -57,7 +57,7 @@ public class AuthController(
             new RegisterResponse(user.Id, email));
     }
     [HttpPost("login")]
-    public async Task<IActionResult> Login(LoginRequest request)
+    public async Task<ActionResult<LoginResponse>> Login(LoginRequest request)
     {
         var user = await userManager.FindByEmailAsync(request.Email.Trim());
 
@@ -69,7 +69,9 @@ public class AuthController(
             if (result.Succeeded)
             {
                 var roles = await userManager.GetRolesAsync(user);
-                return Ok(new { accessToken = jwt.CreateToken(user.Id, roles) });
+                return Ok(new LoginResponse(
+                    jwt.CreateToken(user.Id, roles),
+                    roles.Contains("Admin")));
             }
         }
 
@@ -86,3 +88,5 @@ public sealed record RegisterResponse(string Id, string Email);
 public sealed record LoginRequest(
     [Required, EmailAddress, StringLength(256)] string Email,
     [Required] string Password);
+
+public sealed record LoginResponse(string AccessToken, bool IsAdmin);

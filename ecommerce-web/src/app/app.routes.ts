@@ -3,6 +3,7 @@ import { CatalogPage } from './catalog/catalog-page';
 import { adminGuard } from './auth/admin.guard';
 
 export const routes: Routes = [
+  { path: '', redirectTo: 'catalog', pathMatch: 'full' },
   { path: 'catalog', component: CatalogPage },
   {
   path: 'categories',
