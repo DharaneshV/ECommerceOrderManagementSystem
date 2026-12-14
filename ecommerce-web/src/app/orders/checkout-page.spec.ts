@@ -55,7 +55,14 @@ describe('CheckoutPage', () => {
     return button;
   }
 
+  function completeCheckoutReview(): void {
+    page.querySelector<HTMLInputElement>('#review-item-7')!.click();
+    page.querySelector<HTMLInputElement>('#accept-simulated-payment')!.click();
+    fixture.detectChanges();
+  }
+
   it('places the order once and shows the confirmation', () => {
+    completeCheckoutReview();
     const placeOrder = findButton('Place order');
     placeOrder.click();
     fixture.detectChanges();
@@ -94,6 +101,7 @@ describe('CheckoutPage', () => {
   });
 
   it('shows a payment decline and lets the customer retry', () => {
+    completeCheckoutReview();
     findButton('Simulate payment decline').click();
 
     const request = http.expectOne({
@@ -112,5 +120,18 @@ describe('CheckoutPage', () => {
       .toContain('Simulated payment declined.');
     expect(page.textContent).toContain('USB-C Cable');
     expect(findButton('Place order').disabled).toBe(false);
+  });
+
+  it('requires reviewing all items and acknowledging simulated payment before posting', () => {
+    findButton('Place order').click();
+    fixture.detectChanges();
+
+    http.expectNone({ method: 'POST', url: '/api/orders/checkout' });
+    expect(page.textContent).toContain(
+      'Review all cart items before placing the order.',
+    );
+    expect(page.textContent).toContain(
+      'Acknowledge the simulated payment to continue.',
+    );
   });
 });
