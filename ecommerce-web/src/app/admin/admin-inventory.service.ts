@@ -6,6 +6,15 @@ export interface InventoryRow {
   name: string;
   quantityOnHand: number;
   rowVersion: string | null;
+  reorderLevel?: number;
+  lastUpdatedUtc?: string | null;
+}
+
+export interface ProductSaleSummary {
+  productId: number;
+  productName: string;
+  unitsSold: number;
+  totalRevenue: number;
 }
 
 export interface AdminDashboard {
@@ -17,6 +26,9 @@ export interface AdminDashboard {
   confirmedOrders: number;
   cancelledOrders: number;
   confirmedSales: number;
+  outOfStockProducts?: number;
+  totalCustomers?: number;
+  productSales?: ProductSaleSummary[];
 }
 
 @Injectable({ providedIn: 'root' })
@@ -32,10 +44,27 @@ export class AdminInventoryService {
     return this.http.get<InventoryRow[]>(`${this.api}/inventory`);
   }
 
-  setStock(row: InventoryRow, quantityOnHand: number) {
+  getLowStock() {
+    return this.http.get<InventoryRow[]>(`${this.api}/inventory/low-stock`);
+  }
+
+  getOutOfStock() {
+    return this.http.get<InventoryRow[]>(`${this.api}/inventory/out-of-stock`);
+  }
+
+  setStock(row: InventoryRow, quantityOnHand: number, reorderLevel?: number) {
     return this.http.put<InventoryRow>(
       `${this.api}/inventory/${row.productId}`,
-      { quantityOnHand, rowVersion: row.rowVersion },
+      reorderLevel === undefined
+        ? { quantityOnHand, rowVersion: row.rowVersion }
+        : { quantityOnHand, rowVersion: row.rowVersion, reorderLevel },
+    );
+  }
+
+  adjustStock(row: InventoryRow, delta: number) {
+    return this.http.patch<InventoryRow>(
+      `${this.api}/inventory/${row.productId}/adjust`,
+      { delta, rowVersion: row.rowVersion },
     );
   }
 }

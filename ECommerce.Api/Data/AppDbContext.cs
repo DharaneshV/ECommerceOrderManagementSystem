@@ -1,11 +1,10 @@
 using ECommerce.Api.Models;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace ECommerce.Api.Data
 {
-    public class AppDbContext : IdentityDbContext<IdentityUser>
+    public class AppDbContext : IdentityDbContext<ApplicationUser>
     {
         public AppDbContext(DbContextOptions<AppDbContext> options)
             : base(options)
@@ -25,32 +24,39 @@ namespace ECommerce.Api.Data
         {
             base.OnModelCreating(modelBuilder);
 
-            modelBuilder.Entity<Category>()
-                .Property(category => category.Name)
-                .HasMaxLength(100);
+            modelBuilder.Entity<ApplicationUser>(user =>
+            {
+                user.Property(item => item.FullName).HasMaxLength(100);
+                user.Property(item => item.IsActive).HasDefaultValue(true);
+            });
 
-            modelBuilder.Entity<Category>()
-                .HasIndex(category => category.Name)
-                .IsUnique();
+            modelBuilder.Entity<Category>(category =>
+            {
+                category.Property(item => item.Name).HasMaxLength(100);
+                category.Property(item => item.Description).HasMaxLength(500);
+                category.Property(item => item.IsActive).HasDefaultValue(true);
+                category.HasIndex(item => item.Name).IsUnique();
+            });
 
-            modelBuilder.Entity<Product>()
-                .Property(product => product.Name)
-                .HasMaxLength(100);
+            modelBuilder.Entity<Product>(product =>
+            {
+                product.Property(item => item.Name).HasMaxLength(100);
+                product.Property(item => item.Description).HasMaxLength(1000);
+                product.Property(item => item.Price).HasPrecision(18, 2);
+                product.Property(item => item.IsActive).HasDefaultValue(true);
 
-            modelBuilder.Entity<Product>()
-                .Property(product => product.Price)
-                .HasPrecision(18, 2);
+                product.HasIndex(item => item.Name);
+                product.HasIndex(item => item.Price);
 
-            modelBuilder.Entity<Product>()
-                .ToTable(table => table.HasCheckConstraint(
+                product.ToTable(table => table.HasCheckConstraint(
                     "CK_Products_Price_NonNegative",
                     "[Price] >= 0"));
 
-            modelBuilder.Entity<Product>()
-                .HasOne<Category>()
-                .WithMany()
-                .HasForeignKey(product => product.CategoryId)
-                .OnDelete(DeleteBehavior.Restrict);
+                product.HasOne<Category>()
+                    .WithMany()
+                    .HasForeignKey(item => item.CategoryId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
 
             modelBuilder.Entity<Cart>(cart =>
             {
@@ -82,6 +88,8 @@ namespace ECommerce.Api.Data
 
             modelBuilder.Entity<Order>(order =>
             {
+                order.Property(item => item.DeliveryAddress).HasMaxLength(500);
+
                 order.HasOne(item => item.User)
                     .WithMany()
                     .HasForeignKey(item => item.UserId)
@@ -120,6 +128,8 @@ namespace ECommerce.Api.Data
                     .HasForeignKey<Payment>(item => item.OrderId)
                     .OnDelete(DeleteBehavior.Cascade);
 
+                payment.Property(item => item.PaymentMethod).HasMaxLength(50);
+                payment.Property(item => item.PaymentStatus).HasMaxLength(30);
                 payment.Property(item => item.Amount).HasPrecision(18, 2);
 
                 payment.ToTable("Payments", table => table.HasCheckConstraint(
@@ -135,10 +145,16 @@ namespace ECommerce.Api.Data
                     .HasForeignKey<InventoryItem>(item => item.ProductId)
                     .OnDelete(DeleteBehavior.Cascade);
 
+                inventory.Property(item => item.ReorderLevel).HasDefaultValue(5);
                 inventory.Property(item => item.RowVersion).IsRowVersion();
 
-                inventory.ToTable("Inventory", table => table.HasCheckConstraint(
-                    "CK_Inventory_QuantityOnHand_NonNegative", "[QuantityOnHand] >= 0"));
+                inventory.ToTable("Inventory", table =>
+                {
+                    table.HasCheckConstraint(
+                        "CK_Inventory_QuantityOnHand_NonNegative", "[QuantityOnHand] >= 0");
+                    table.HasCheckConstraint(
+                        "CK_Inventory_ReorderLevel_NonNegative", "[ReorderLevel] >= 0");
+                });
             });
         }
     }

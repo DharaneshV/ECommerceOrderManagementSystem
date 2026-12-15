@@ -17,6 +17,7 @@ describe('Angular authentication', () => {
   let router: Router;
 
   beforeEach(() => {
+    sessionStorage.clear();
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -30,7 +31,10 @@ describe('Angular authentication', () => {
     router = TestBed.inject(Router);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.verify();
+    sessionStorage.clear();
+  });
 
   async function signIn(): Promise<void> {
     const login = firstValueFrom(auth.login('tester@example.com', 'TestOnly!42'));

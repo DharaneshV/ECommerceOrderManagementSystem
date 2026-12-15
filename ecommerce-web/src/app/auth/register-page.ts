@@ -27,31 +27,38 @@ function getValidationMessages(error: unknown): string[] {
   standalone: true,
   imports: [FormsModule, RouterLink],
   template: `
-    <h1>Create an account</h1>
+    <section class="auth-card" aria-labelledby="register-heading">
+      <p class="auth-brand">Shopfront</p>
+      <h1 id="register-heading">Create an account</h1>
 
-    <form #form="ngForm" (ngSubmit)="register(form.valid === true)">
-      <label for="register-email">Email</label>
-      <input id="register-email" name="email" type="email"
-             autocomplete="username" [(ngModel)]="email" required email />
+      <form #form="ngForm" (ngSubmit)="register(form.valid === true)">
+        <label for="register-name">Full name (optional)</label>
+        <input id="register-name" name="fullName" type="text"
+               autocomplete="name" [(ngModel)]="fullName" maxlength="100" />
 
-      <label for="register-password">Password</label>
-      <input id="register-password" name="password" type="password"
-             autocomplete="new-password" [(ngModel)]="password" required />
+        <label for="register-email">Email</label>
+        <input id="register-email" name="email" type="email"
+               autocomplete="username" [(ngModel)]="email" required email />
 
-      <button type="submit" [disabled]="form.invalid || submitting()">
-        {{ submitting() ? 'Creating account…' : 'Create account' }}
-      </button>
-    </form>
+        <label for="register-password">Password</label>
+        <input id="register-password" name="password" type="password"
+               autocomplete="new-password" [(ngModel)]="password" required />
 
-    @if (errors().length) {
-      <ul role="alert">
-        @for (error of errors(); track $index) {
-          <li>{{ error }}</li>
-        }
-      </ul>
-    }
+        <button type="submit" [disabled]="form.invalid || submitting()">
+          {{ submitting() ? 'Creating account…' : 'Create account' }}
+        </button>
+      </form>
 
-    <p class="auth-alternative">Already have an account? <a routerLink="/login">Sign in</a></p>
+      @if (errors().length) {
+        <ul role="alert">
+          @for (error of errors(); track $index) {
+            <li>{{ error }}</li>
+          }
+        </ul>
+      }
+
+      <p class="auth-footer">Already have an account? <a routerLink="/login">Sign in</a></p>
+    </section>
   `,
 })
 export class RegisterPage {
@@ -61,6 +68,7 @@ export class RegisterPage {
   readonly submitting = signal(false);
   readonly errors = signal<string[]>([]);
 
+  fullName = '';
   email = '';
   password = '';
 
@@ -70,7 +78,7 @@ export class RegisterPage {
     this.submitting.set(true);
     this.errors.set([]);
 
-    this.auth.register(this.email.trim(), this.password)
+    this.auth.register(this.email.trim(), this.password, this.fullName.trim() || undefined)
       .pipe(finalize(() => this.submitting.set(false)))
       .subscribe({
         next: () => { void this.router.navigateByUrl('/login'); },

@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using ECommerce.Api.Data;
+using ECommerce.Api.Models;
 using ECommerce.Api.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
@@ -48,7 +49,7 @@ builder.Services.AddScoped<ICategoryRepository, CategoryRepository>();
 builder.Services.AddScoped<CategoryService>();
 
 builder.Services
-    .AddIdentityCore<IdentityUser>(options =>
+    .AddIdentityCore<ApplicationUser>(options =>
     {
         options.User.RequireUniqueEmail = true;
     })
@@ -100,27 +101,13 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 
-    var adminEmail = app.Configuration["DevelopmentAdmin:Email"];
-    if (!string.IsNullOrWhiteSpace(adminEmail))
-    {
-        await using var scope = app.Services.CreateAsyncScope();
-        var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
-        var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
+    await using var scope = app.Services.CreateAsyncScope();
+    var seeder = new DataSeeder(
+        scope.ServiceProvider.GetRequiredService<AppDbContext>(),
+        scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>(),
+        scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>());
 
-        var admin = await users.FindByEmailAsync(adminEmail.Trim())
-            ?? throw new InvalidOperationException(
-                "Register the development admin account before configuring its email.");
-
-        if (!await roles.RoleExistsAsync("Admin"))
-        {
-            EnsureSucceeded(await roles.CreateAsync(new IdentityRole("Admin")));
-        }
-
-        if (!await users.IsInRoleAsync(admin, "Admin"))
-        {
-            EnsureSucceeded(await users.AddToRoleAsync(admin, "Admin"));
-        }
-    }
+    await seeder.SeedAsync(app.Configuration, CancellationToken.None);
 }
 
 app.UseHttpsRedirection();
@@ -130,14 +117,5 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 app.Run();
-
-static void EnsureSucceeded(IdentityResult result)
-{
-    if (!result.Succeeded)
-    {
-        throw new InvalidOperationException(
-            string.Join("; ", result.Errors.Select(error => error.Description)));
-    }
-}
 
 public partial class Program { }

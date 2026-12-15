@@ -31,42 +31,49 @@ import { CartService, type Cart } from './cart.service';
 
     @if (cart(); as current) {
       @if (current.items.length) {
-        <ul>
+        <ul class="cart-list">
           @for (item of current.items; track item.productId) {
-            <li>
-              <strong>{{ item.name }}</strong>
-              <p>Unit price: {{ item.unitPrice | number:'1.2-2' }}</p>
+            <li class="cart-item-row">
+              <div class="cart-item-info">
+                <strong>{{ item.name }}</strong>
+                <p>Unit price: {{ item.unitPrice | number:'1.2-2' }}</p>
+                <p>Subtotal: {{ item.lineTotal | number:'1.2-2' }}</p>
+              </div>
 
-              <label [for]="'quantity-' + item.productId">Quantity</label>
-              <input #quantity type="number" min="1" max="2147483647" step="1"
-                     required [id]="'quantity-' + item.productId"
-                     [value]="item.quantity" [disabled]="busy()" />
+              <div class="cart-item-controls">
+                <label [for]="'quantity-' + item.productId">Quantity</label>
+                <input #quantity type="number" min="1" max="2147483647" step="1"
+                       required [id]="'quantity-' + item.productId"
+                       [value]="item.quantity" [disabled]="busy()" />
 
-              <button type="button" [disabled]="busy()"
-                      (click)="updateQuantity(item.productId, quantity.valueAsNumber)">
-                Update
-              </button>
-              <button type="button" [disabled]="busy()"
-                      (click)="removeItem(item.productId)">
-                Remove
-              </button>
-
-              <p>Subtotal: {{ item.lineTotal | number:'1.2-2' }}</p>
+                <button type="button" [disabled]="busy()"
+                        (click)="updateQuantity(item.productId, quantity.valueAsNumber)">
+                  Update
+                </button>
+                <button type="button" [disabled]="busy()"
+                        (click)="removeItem(item.productId)">
+                  Remove
+                </button>
+              </div>
             </li>
           }
         </ul>
 
-        <p><strong>Total: {{ current.total | number:'1.2-2' }}</strong></p>
+        <div class="cart-summary">
+          <p><strong>Total: {{ current.total | number:'1.2-2' }}</strong></p>
 
-        @if (!busy()) {
-          <a class="action-link" routerLink="/checkout">Proceed to checkout</a>
-        }
+          @if (!busy()) {
+            <a class="button-link" routerLink="/checkout">Proceed to checkout</a>
+          }
+        </div>
       } @else {
-        <p>Your cart is empty.</p>
+        <p class="empty-state">Your cart is empty.</p>
       }
     }
 
-    <a routerLink="/catalog">Continue shopping</a>
+    <div class="page-back-link">
+      <a routerLink="/catalog">Continue shopping</a>
+    </div>
   `,
 })
 export class CartPage implements OnInit {

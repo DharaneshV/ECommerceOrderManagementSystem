@@ -17,6 +17,9 @@ import {
   template: `
     <h1>My orders</h1>
 
+    @if (notice()) {
+      <p role="status">{{ notice() }}</p>
+    }
     @if (error()) {
       <p role="alert">{{ error() }}</p>
     }
@@ -33,13 +36,24 @@ import {
     } @else if (orders(); as history) {
       <ul>
         @for (order of history; track order.id) {
-          <li>
-            Order #{{ order.id }} · {{ order.createdAtUtc | date:'medium' }}
-            · {{ order.status }} · {{ order.total | number:'1.2-2' }}
-            <button type="button" [disabled]="openingId() !== null"
-                    (click)="openOrder(order.id)">
-              {{ openingId() === order.id ? 'Loading…' : 'View details' }}
-            </button>
+          <li class="order-row">
+            <span>
+              Order #{{ order.id }} · {{ order.createdAtUtc | date:'medium' }}
+              · {{ order.status }} · {{ order.total | number:'1.2-2' }}
+            </span>
+            <span class="order-row-actions">
+              <button type="button" [disabled]="openingId() !== null || cancellingId() !== null"
+                      (click)="openOrder(order.id)">
+                {{ openingId() === order.id ? 'Loading…' : 'View details' }}
+              </button>
+              @if (order.status !== 'Cancelled') {
+                <button type="button" class="button-secondary"
+                        [disabled]="cancellingId() !== null"
+                        (click)="cancelOrder(order.id)">
+                  {{ cancellingId() === order.id ? 'Cancelling…' : 'Cancel order' }}
+                </button>
+              }
+            </span>
           </li>
         } @empty {
           <li>You haven’t placed any orders yet.</li>
@@ -48,9 +62,15 @@ import {
     }
 
     @if (selectedOrder(); as order) {
-      <section aria-labelledby="order-heading">
+      <section class="order-details-card" aria-labelledby="order-heading">
         <h2 id="order-heading">Order #{{ order.id }}</h2>
         <p>Status: {{ order.status }}</p>
+        @if (order.deliveryAddress) {
+          <p>Delivery address: {{ order.deliveryAddress }}</p>
+        }
+        @if (order.paymentMethod) {
+          <p>Payment: {{ order.paymentMethod }} ({{ order.paymentStatus }})</p>
+        }
         <ul>
           @for (item of order.items; track item.productId) {
             <li>
@@ -64,7 +84,9 @@ import {
       </section>
     }
 
-    <a routerLink="/catalog">Continue shopping</a>
+    <div class="page-back-link">
+      <a routerLink="/catalog">Continue shopping</a>
+    </div>
   `,
 })
 export class OrderHistoryPage implements OnInit {
@@ -74,6 +96,8 @@ export class OrderHistoryPage implements OnInit {
   readonly selectedOrder = signal<OrderDetails | null>(null);
   readonly loading = signal(true);
   readonly openingId = signal<number | null>(null);
+  readonly cancellingId = signal<number | null>(null);
+  readonly notice = signal('');
   readonly error = signal('');
   readonly signInRequired = signal(false);
 
@@ -106,6 +130,31 @@ export class OrderHistoryPage implements OnInit {
       .subscribe({
         next: order => this.selectedOrder.set(order),
         error: response => this.showError(response, 'Could not open this order.'),
+      });
+  }
+
+  cancelOrder(id: number): void {
+    if (this.cancellingId() !== null) return;
+
+    this.cancellingId.set(id);
+    this.notice.set('');
+    this.error.set('');
+
+    this.service.cancelOrder(id)
+      .pipe(finalize(() => this.cancellingId.set(null)))
+      .subscribe({
+        next: updated => {
+          this.orders.update(list => list?.map(item =>
+            item.id === id
+              ? { ...item, status: updated.status, paymentStatus: updated.paymentStatus }
+              : item,
+          ) ?? null);
+          if (this.selectedOrder()?.id === id) {
+            this.selectedOrder.set(updated);
+          }
+          this.notice.set(`Order #${id} cancelled.`);
+        },
+        error: response => this.showError(response, 'Could not cancel this order.'),
       });
   }
 

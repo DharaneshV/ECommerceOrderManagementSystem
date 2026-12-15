@@ -1,22 +1,23 @@
-import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, computed, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { finalize } from 'rxjs';
+import {
+  BehaviorSubject,
+  catchError,
+  combineLatest,
+  finalize,
+  map,
+  mergeMap,
+  of,
+  Subject,
+  switchMap,
+  takeUntil,
+} from 'rxjs';
 import { CartService } from '../cart/cart.service';
+import { CategoryService, type Category } from '../categories/category.service';
+import { ProductService, type ProductSearchQuery } from '../products/product.service';
 import { apiErrorMessage } from '../shared/api-error';
 import { ProductCard, type CatalogProduct } from './product-card';
-
-interface Category {
-  id: number;
-  name: string;
-}
-
-interface ProductSearchResponse {
-  items: CatalogProduct[];
-  totalCount: number;
-  page: number;
-  pageSize: number;
-}
 
 type Sort = 'name' | 'price-asc' | 'price-desc';
 
@@ -27,7 +28,7 @@ type Sort = 'name' | 'price-asc' | 'price-desc';
   template: `
     <header class="catalog-hero">
       <h1>Product catalog</h1>
-      <p>Search products, browse by category, and add items to your cart.</p>
+      <p>Search products, filter by category and price range, and add items to your cart.</p>
     </header>
 
     <form class="catalog-filters" (ngSubmit)="applyFilters()">
@@ -49,6 +50,18 @@ type Sort = 'name' | 'price-asc' | 'price-desc';
       </div>
 
       <div>
+        <label for="catalog-min-price">Min price</label>
+        <input id="catalog-min-price" name="minPrice" type="number" min="0" step="0.01"
+               [(ngModel)]="minPrice" placeholder="0" />
+      </div>
+
+      <div>
+        <label for="catalog-max-price">Max price</label>
+        <input id="catalog-max-price" name="maxPrice" type="number" min="0" step="0.01"
+               [(ngModel)]="maxPrice" placeholder="Any" />
+      </div>
+
+      <div>
         <label for="catalog-sort">Sort by</label>
         <select id="catalog-sort" name="sort" [(ngModel)]="sort">
           <option value="name">Name</option>
@@ -57,7 +70,12 @@ type Sort = 'name' | 'price-asc' | 'price-desc';
         </select>
       </div>
 
-      <button type="submit" [disabled]="loading()">Apply filters</button>
+      <div class="filter-actions">
+        <button type="submit" [disabled]="loading()">Apply filters</button>
+        <button type="button" class="button-secondary" [disabled]="loading()" (click)="resetFilters()">
+          Reset
+        </button>
+      </div>
     </form>
 
     @if (categoryError()) {
@@ -89,9 +107,9 @@ type Sort = 'name' | 'price-asc' | 'price-desc';
               (selected)="selectedName.set($event)"
             />
             <button type="button"
-                    [disabled]="addingProductId() !== null"
+                    [disabled]="addingProductId() !== null || item.availableStock === 0"
                     (click)="addToCart(item)">
-              {{ addingProductId() === item.id ? 'Adding…' : 'Add to cart' }}
+              {{ addingProductId() === item.id ? 'Adding…' : item.availableStock === 0 ? 'Out of stock' : 'Add to cart' }}
             </button>
           </div>
         } @empty {
@@ -113,11 +131,19 @@ type Sort = 'name' | 'price-asc' | 'price-desc';
     }
   `,
 })
-export class CatalogPage implements OnInit {
-  private readonly http = inject(HttpClient);
+export class CatalogPage implements OnInit, OnDestroy {
+  private readonly productService = inject(ProductService);
+  private readonly categoryService = inject(CategoryService);
   private readonly cart = inject(CartService);
   private readonly pageSize = 10;
-  private filters = new HttpParams().set('sort', 'name');
+  private readonly destroy$ = new Subject<void>();
+  private readonly query$ = new BehaviorSubject<ProductSearchQuery>({
+    sort: 'name',
+    page: 1,
+    pageSize: 10,
+  });
+  private readonly refresh$ = new BehaviorSubject<void>(undefined);
+  private readonly addQueue$ = new Subject<CatalogProduct>();
 
   readonly products = signal<CatalogProduct[]>([]);
   readonly categories = signal<Category[]>([]);
@@ -136,74 +162,131 @@ export class CatalogPage implements OnInit {
 
   search = '';
   categoryId: number | null = null;
+  minPrice: number | null = null;
+  maxPrice: number | null = null;
   sort: Sort = 'name';
 
   ngOnInit(): void {
-    this.http.get<Category[]>('/api/categories').subscribe({
-      next: categories => this.categories.set(categories),
-      error: () => this.categoryError.set('Could not load category filters.'),
-    });
-
-    this.loadProducts(1);
-  }
-
-  applyFilters(): void {
-    if (this.loading()) return;
-
-    let filters = new HttpParams().set('sort', this.sort);
-    const term = this.search.trim();
-
-    if (term) filters = filters.set('search', term);
-    if (this.categoryId !== null) {
-      filters = filters.set('categoryId', this.categoryId);
-    }
-
-    this.filters = filters;
-    this.loadProducts(1);
-  }
-
-  loadProducts(page: number): void {
-    if (this.loading()) return;
-
-    const params = this.filters.set('page', page).set('pageSize', this.pageSize);
-    this.loading.set(true);
-    this.loadError.set('');
-
-    this.http.get<ProductSearchResponse>('/api/products/search', { params })
-      .pipe(finalize(() => this.loading.set(false)))
+    this.categoryService.getAll()
+      .pipe(takeUntil(this.destroy$))
       .subscribe({
-        next: response => {
-          this.products.set(response.items);
-          this.totalCount.set(response.totalCount);
-          this.page.set(response.page);
-        },
-        error: response => this.loadError.set(
-          apiErrorMessage(response, 'Could not load products. Apply filters to retry.'),
-        ),
+        next: categories => this.categories.set(categories),
+        error: () => this.categoryError.set('Could not load category filters.'),
       });
-  }
 
-  addToCart(product: CatalogProduct): void {
-    if (this.addingProductId() !== null) return;
+    combineLatest([this.query$, this.refresh$])
+      .pipe(
+        map(([query]) => query),
+        switchMap(query => {
+          this.loading.set(true);
+          this.loadError.set('');
+          return this.productService.search(query).pipe(
+            finalize(() => this.loading.set(false)),
+            map(response => ({ response, error: null as HttpErrorResponse | null })),
+            catchError((error: HttpErrorResponse) => of({ response: null, error })),
+          );
+        }),
+        takeUntil(this.destroy$),
+      )
+      .subscribe(result => {
+        if (result.error || !result.response) {
+          this.loadError.set(
+            result.error
+              ? apiErrorMessage(result.error, 'Could not load products. Apply filters to retry.')
+              : 'Could not load products. Apply filters to retry.',
+          );
+          return;
+        }
 
-    this.addingProductId.set(product.id);
-    this.cartMessage.set('');
-    this.cartError.set('');
+        this.products.set(result.response.items);
+        this.totalCount.set(result.response.totalCount);
+        this.page.set(result.response.page);
+      });
 
-    this.cart.addItem(product.id, 1)
-      .pipe(finalize(() => this.addingProductId.set(null)))
-      .subscribe({
-        next: () => this.cartMessage.set(`Added ${product.name} to your cart.`),
-        error: (response: HttpErrorResponse) => {
-          if (response.status === 401) {
+    this.addQueue$
+      .pipe(
+        mergeMap(product => {
+          this.addingProductId.set(product.id);
+          this.cartMessage.set('');
+          this.cartError.set('');
+
+          return this.cart.addItem(product.id, 1).pipe(
+            finalize(() => this.addingProductId.set(null)),
+            map(() => ({ product, error: null as HttpErrorResponse | null })),
+            catchError((error: HttpErrorResponse) => of({ product, error })),
+          );
+        }),
+        takeUntil(this.destroy$),
+      )
+      .subscribe(({ product, error }) => {
+        if (error) {
+          if (error.status === 401) {
             this.cartError.set('Sign in to add products to your cart.');
             return;
           }
 
           this.cartError.set(
-            apiErrorMessage(response, 'Could not add the product. Try again.'),
+            apiErrorMessage(error, 'Could not add the product. Try again.'),
           );
-        },
+          return;
+        }
+
+        this.cartMessage.set(`Added ${product.name} to your cart.`);
       });
+  }
+
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
+  }
+
+  applyFilters(): void {
+    if (this.loading()) return;
+
+    const min = typeof this.minPrice === 'number' && !Number.isNaN(this.minPrice) ? this.minPrice : null;
+    const max = typeof this.maxPrice === 'number' && !Number.isNaN(this.maxPrice) ? this.maxPrice : null;
+
+    if (min !== null && max !== null && min > max) {
+      this.loadError.set('Minimum price cannot exceed maximum price.');
+      return;
+    }
+
+    this.query$.next({
+      search: this.search.trim() || undefined,
+      categoryId: this.categoryId,
+      minPrice: min,
+      maxPrice: max,
+      sort: this.sort,
+      page: 1,
+      pageSize: this.pageSize,
+    });
+  }
+
+  resetFilters(): void {
+    this.search = '';
+    this.categoryId = null;
+    this.minPrice = null;
+    this.maxPrice = null;
+    this.sort = 'name';
+    this.loadError.set('');
+    this.query$.next({
+      sort: 'name',
+      page: 1,
+      pageSize: this.pageSize,
+    });
+  }
+
+  loadProducts(page: number): void {
+    if (this.loading()) return;
+    this.query$.next({
+      ...this.query$.value,
+      page,
+      pageSize: this.pageSize,
+    });
+  }
+
+  addToCart(product: CatalogProduct): void {
+    if (this.addingProductId() !== null) return;
+    this.addQueue$.next(product);
   }
 }

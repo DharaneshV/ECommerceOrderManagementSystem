@@ -55,7 +55,17 @@ describe('CheckoutPage', () => {
     return button;
   }
 
+  function setInput(selector: string, value: string): void {
+    const input = page.querySelector<HTMLInputElement>(selector)!;
+    input.value = value;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('blur', { bubbles: true }));
+  }
+
   function completeCheckoutReview(): void {
+    setInput('#checkout-street', '221B Baker Street');
+    setInput('#checkout-city', 'Bengaluru');
+    setInput('#checkout-postal', '560001');
     page.querySelector<HTMLInputElement>('#review-item-7')!.click();
     page.querySelector<HTMLInputElement>('#accept-simulated-payment')!.click();
     fixture.detectChanges();
@@ -73,7 +83,11 @@ describe('CheckoutPage', () => {
       method: 'POST',
       url: '/api/orders/checkout',
     });
-    expect(request.request.body).toEqual({ simulateDecline: false });
+    expect(request.request.body).toEqual({
+      deliveryAddress: '221B Baker Street, Bengaluru 560001',
+      paymentMethod: 'Simulated Card',
+      simulateDecline: false,
+    });
 
     request.flush(
       {
@@ -108,7 +122,11 @@ describe('CheckoutPage', () => {
       method: 'POST',
       url: '/api/orders/checkout',
     });
-    expect(request.request.body).toEqual({ simulateDecline: true });
+    expect(request.request.body).toEqual({
+      deliveryAddress: '221B Baker Street, Bengaluru 560001',
+      paymentMethod: 'Simulated Card',
+      simulateDecline: true,
+    });
 
     request.flush(
       { message: 'Simulated payment declined. Your cart is unchanged.' },
@@ -122,11 +140,14 @@ describe('CheckoutPage', () => {
     expect(findButton('Place order').disabled).toBe(false);
   });
 
-  it('requires reviewing all items and acknowledging simulated payment before posting', () => {
+  it('requires delivery address, reviewing all items, and acknowledging simulated payment before posting', () => {
+    setInput('#checkout-postal', '!');
     findButton('Place order').click();
     fixture.detectChanges();
 
     http.expectNone({ method: 'POST', url: '/api/orders/checkout' });
+    expect(page.textContent).toContain('Enter a street address');
+    expect(page.textContent).toContain('Enter a valid postal code');
     expect(page.textContent).toContain(
       'Review all cart items before placing the order.',
     );

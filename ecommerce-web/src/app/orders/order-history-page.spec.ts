@@ -78,4 +78,31 @@ describe('OrderHistoryPage', () => {
       .toContain('Sign in to view your orders.');
     expect(page.querySelector('a[href="/login"]')).not.toBeNull();
   });
+
+  it('cancels an eligible order and updates the UI', () => {
+    const order = {
+      id: 42,
+      createdAtUtc: '2026-12-10T12:00:00Z',
+      status: 'Confirmed',
+      total: 200,
+    };
+
+    http.expectOne({ method: 'GET', url: '/api/orders' }).flush([order]);
+    fixture.detectChanges();
+
+    const cancelBtn = Array.from(page.querySelectorAll('button'))
+      .find(element => element.textContent?.trim() === 'Cancel order')!;
+    cancelBtn.click();
+
+    http.expectOne({ method: 'POST', url: '/api/orders/42/cancel' }).flush({
+      ...order,
+      status: 'Cancelled',
+      paymentStatus: 'Refunded',
+      items: [],
+    });
+    fixture.detectChanges();
+
+    expect(page.textContent).toContain('Order #42 cancelled.');
+    expect(page.textContent).toContain('Cancelled');
+  });
 });

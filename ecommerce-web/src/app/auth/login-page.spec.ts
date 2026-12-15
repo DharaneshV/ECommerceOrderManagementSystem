@@ -10,7 +10,10 @@ import { AuthService } from './auth.service';
 import { LoginPage } from './login-page';
 
 describe('LoginPage', () => {
-  afterEach(() => TestBed.inject(HttpTestingController).verify());
+  afterEach(() => {
+    TestBed.inject(HttpTestingController).verify();
+    sessionStorage.clear();
+  });
 
   it.each([
     { isAdmin: false, destination: '/catalog' },

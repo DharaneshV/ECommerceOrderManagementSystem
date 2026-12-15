@@ -1,13 +1,14 @@
 import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { App } from './app';
+import { routes } from './app.routes';
 
 describe('App', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideHttpClient(), provideRouter([])],
+      providers: [provideHttpClient(), provideRouter(routes)],
     })
       .compileComponents();
   });
@@ -26,5 +27,13 @@ describe('App', () => {
     expect(page.querySelector('nav[aria-label="Main navigation"]')?.textContent)
       .toContain('Sign in');
     expect(page.querySelector('a[href="/admin/dashboard"]')).toBeNull();
+  });
+
+  it('orders /products/manage before /products/:id in router config', () => {
+    const router = TestBed.inject(Router);
+    const manageIndex = router.config.findIndex(r => r.path === 'products/manage');
+    const detailsIndex = router.config.findIndex(r => r.path === 'products/:id');
+    expect(manageIndex).toBeGreaterThanOrEqual(0);
+    expect(detailsIndex).toBeGreaterThan(manageIndex);
   });
 });

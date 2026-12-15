@@ -1,11 +1,7 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-
-interface Category {
-  id: number;
-  name: string;
-}
+import { CategoryService, type Category } from './category.service';
 
 @Component({
   selector: 'app-category-page',
@@ -23,6 +19,15 @@ interface Category {
         required
         maxlength="100"
       />
+
+      <label for="category-description">Description</label>
+      <input
+        id="category-description"
+        name="categoryDescription"
+        [(ngModel)]="description"
+        maxlength="500"
+      />
+
       <button type="submit" [disabled]="loading() || saving() || !name.trim()">
         {{ saving() ? 'Adding…' : 'Add category' }}
       </button>
@@ -38,33 +43,49 @@ interface Category {
       <ul>
         @for (category of categories(); track category.id) {
           <li>
-  @if (editingId() === category.id) {
-    <form (ngSubmit)="renameCategory(category.id)">
-      <label [for]="'rename-category-' + category.id">New name</label>
-      <input
-        [id]="'rename-category-' + category.id"
-        name="editedName"
-        [(ngModel)]="editedName"
-        required
-        maxlength="100"
-      />
-      <button type="submit" [disabled]="saving() || !editedName.trim()">
-        Save
-      </button>
-      <button type="button" [disabled]="saving()" (click)="editingId.set(null)">
-        Cancel
-      </button>
-    </form>
-  } @else {
-    <span>{{ category.name }}</span>
-    <button type="button" [disabled]="saving()" (click)="startRename(category)">
-      Rename
-    </button>
-    <button type="button" [disabled]="saving()" (click)="deleteCategory(category)">
-      Delete
-    </button>
-  }
-</li>
+            @if (editingId() === category.id) {
+              <form (ngSubmit)="renameCategory(category.id)">
+                <label [for]="'rename-category-' + category.id">New name</label>
+                <input
+                  [id]="'rename-category-' + category.id"
+                  name="editedName"
+                  [(ngModel)]="editedName"
+                  required
+                  maxlength="100"
+                />
+                <label [for]="'edit-description-' + category.id">Description</label>
+                <input
+                  [id]="'edit-description-' + category.id"
+                  name="editedDescription"
+                  [(ngModel)]="editedDescription"
+                  maxlength="500"
+                />
+                <button type="submit" [disabled]="saving() || !editedName.trim()">
+                  Save
+                </button>
+                <button type="button" [disabled]="saving()" (click)="editingId.set(null)">
+                  Cancel
+                </button>
+              </form>
+            } @else {
+              <div class="admin-list-row">
+                <span>
+                  <strong>{{ category.name }}</strong>
+                  @if (category.description) {
+                    <small> — {{ category.description }}</small>
+                  }
+                </span>
+                <span class="admin-list-actions">
+                  <button type="button" [disabled]="saving()" (click)="startRename(category)">
+                    Rename
+                  </button>
+                  <button type="button" [disabled]="saving()" (click)="deleteCategory(category)">
+                    Delete
+                  </button>
+                </span>
+              </div>
+            }
+          </li>
         }
       </ul>
     } @else if (!error()) {
@@ -73,68 +94,74 @@ interface Category {
   `,
 })
 export class CategoryPage implements OnInit {
-  private readonly http = inject(HttpClient);
-  private readonly url = '/api/categories';
+  private readonly service = inject(CategoryService);
 
   readonly categories = signal<Category[]>([]);
   readonly loading = signal(true);
   readonly saving = signal(false);
   readonly error = signal('');
   name = '';
+  description = '';
   readonly editingId = signal<number | null>(null);
-editedName = '';
-
-startRename(category: Category): void {
-  this.editedName = category.name;
-  this.editingId.set(category.id);
-  this.error.set('');
-}
-
-renameCategory(id: number): void {
-  const name = this.editedName.trim();
-  if (!name || name.length > 100 || this.saving() || this.loading()) return;
-
-  this.saving.set(true);
-  this.error.set('');
-
-  this.http.put<void>(`${this.url}/${id}`, { name }).subscribe({
-    next: () => {
-      this.editingId.set(null);
-      this.loadCategories();
-      this.saving.set(false);
-    },
-    error: (error: HttpErrorResponse) => {
-      this.error.set(error.status === 409
-        ? 'A category with this name already exists.'
-        : 'Could not rename the category.');
-      this.saving.set(false);
-    },
-  });
-}
-
-deleteCategory(category: Category): void {
-  if (this.saving() || this.loading()) return;
-  if (!window.confirm(`Delete "${category.name}"?`)) return;
-
-  this.saving.set(true);
-  this.error.set('');
-
-  this.http.delete<void>(`${this.url}/${category.id}`).subscribe({
-    next: () => {
-      this.loadCategories();
-      this.saving.set(false);
-    },
-    error: (error: HttpErrorResponse) => {
-      this.error.set(error.status === 409
-        ? 'Move or remove this category’s products before deleting it.'
-        : 'Could not delete the category.');
-      this.saving.set(false);
-    },
-  });
-}
+  editedName = '';
+  editedDescription = '';
 
   ngOnInit(): void {
     this.loadCategories();
+  }
+
+  startRename(category: Category): void {
+    this.editedName = category.name;
+    this.editedDescription = category.description ?? '';
+    this.editingId.set(category.id);
+    this.error.set('');
+  }
+
+  renameCategory(id: number): void {
+    const name = this.editedName.trim();
+    if (!name || name.length > 100 || this.saving() || this.loading()) return;
+
+    this.saving.set(true);
+    this.error.set('');
+
+    this.service.update(id, {
+      name,
+      description: this.editedDescription.trim() || null,
+      isActive: true,
+    }).subscribe({
+      next: () => {
+        this.editingId.set(null);
+        this.loadCategories();
+        this.saving.set(false);
+      },
+      error: (error: HttpErrorResponse) => {
+        this.error.set(error.status === 409
+          ? 'A category with this name already exists.'
+          : 'Could not rename the category.');
+        this.saving.set(false);
+      },
+    });
+  }
+
+  deleteCategory(category: Category): void {
+    if (this.saving() || this.loading()) return;
+    if (!window.confirm(`Delete "${category.name}"?`)) return;
+
+    this.saving.set(true);
+    this.error.set('');
+
+    this.service.delete(category.id).subscribe({
+      next: () => {
+        this.loadCategories();
+        this.saving.set(false);
+      },
+      error: (error: HttpErrorResponse) => {
+        this.error.set(error.status === 409
+          ? 'Move or remove this category’s products before deleting it.'
+          : 'Could not delete the category.');
+        this.saving.set(false);
+      },
+    });
   }
 
   createCategory(): void {
@@ -144,9 +171,14 @@ deleteCategory(category: Category): void {
     this.saving.set(true);
     this.error.set('');
 
-    this.http.post<Category>(this.url, { name }).subscribe({
+    this.service.create({
+      name,
+      description: this.description.trim() || null,
+      isActive: true,
+    }).subscribe({
       next: () => {
         this.name = '';
+        this.description = '';
         this.loadCategories();
         this.saving.set(false);
       },
@@ -157,13 +189,12 @@ deleteCategory(category: Category): void {
         this.saving.set(false);
       },
     });
-    
   }
 
   private loadCategories(): void {
     this.loading.set(true);
 
-    this.http.get<Category[]>(this.url).subscribe({
+    this.service.getAll().subscribe({
       next: categories => {
         this.categories.set(categories);
         this.loading.set(false);

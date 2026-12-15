@@ -22,6 +22,14 @@ const allItemsReviewed: ValidatorFn = control => {
     : { itemsNotReviewed: true };
 };
 
+const postalCodeValidator: ValidatorFn = control => {
+  const value = String(control.value ?? '').trim();
+  if (!value) return null;
+  return /^[A-Za-z0-9 -]{4,10}$/.test(value)
+    ? null
+    : { invalidPostalCode: true };
+};
+
 @Component({
   selector: 'app-checkout-page',
   standalone: true,
@@ -46,18 +54,65 @@ const allItemsReviewed: ValidatorFn = control => {
     } @else if (order(); as confirmed) {
       <p role="status">Order #{{ confirmed.id }} confirmed.</p>
       <p>Total: {{ confirmed.total | number:'1.2-2' }}</p>
+      @if (confirmed.deliveryAddress) {
+        <p>Delivery address: {{ confirmed.deliveryAddress }}</p>
+      }
+      @if (confirmed.paymentMethod) {
+        <p>Payment: {{ confirmed.paymentMethod }} ({{ confirmed.paymentStatus }})</p>
+      }
       <a class="action-link" routerLink="/orders">View order history</a>
     } @else if (cart(); as current) {
       @if (current.items.length) {
         <form class="checkout-form" [formGroup]="checkoutForm" (ngSubmit)="placeOrder()">
+          <fieldset formGroupName="deliveryAddress" [disabled]="placing()">
+            <legend>Delivery address</legend>
+
+            <div>
+              <label for="checkout-street">Street address</label>
+              <input id="checkout-street" type="text" formControlName="street"
+                     maxlength="250" placeholder="221B Baker Street" />
+              @if (addressControls.street.touched && addressControls.street.invalid) {
+                <p role="alert">Enter a street address (at least 5 characters).</p>
+              }
+            </div>
+
+            <div class="address-row">
+              <div>
+                <label for="checkout-city">City</label>
+                <input id="checkout-city" type="text" formControlName="city"
+                       maxlength="100" placeholder="Bengaluru" />
+                @if (addressControls.city.touched && addressControls.city.invalid) {
+                  <p role="alert">Enter a city name.</p>
+                }
+              </div>
+
+              <div>
+                <label for="checkout-postal">Postal code</label>
+                <input id="checkout-postal" type="text" formControlName="postalCode"
+                       maxlength="10" placeholder="560001" />
+                @if (addressControls.postalCode.touched && addressControls.postalCode.invalid) {
+                  <p role="alert">Enter a valid postal code (4–10 letters/digits).</p>
+                }
+              </div>
+            </div>
+          </fieldset>
+
+          <div>
+            <label for="checkout-payment-method">Payment method</label>
+            <select id="checkout-payment-method" formControlName="paymentMethod">
+              <option value="Simulated Card">Simulated Card</option>
+              <option value="UPI (Simulated)">UPI (Simulated)</option>
+              <option value="Cash on Delivery">Cash on Delivery</option>
+            </select>
+          </div>
+
           <fieldset formArrayName="reviewedItems" [disabled]="placing()">
             <legend>Review your cart</legend>
             @for (item of current.items; track item.productId; let i = $index) {
-              <label [for]="'review-item-' + item.productId">
+              <label class="checkbox-row" [for]="'review-item-' + item.productId">
                 <input type="checkbox" [id]="'review-item-' + item.productId"
                        [formControlName]="i" />
-                {{ item.name }} × {{ item.quantity }}
-                · {{ item.lineTotal | number:'1.2-2' }}
+                <span>{{ item.name }} × {{ item.quantity }} · {{ item.lineTotal | number:'1.2-2' }}</span>
               </label>
             }
           </fieldset>
@@ -67,12 +122,12 @@ const allItemsReviewed: ValidatorFn = control => {
             <p role="alert">Review all cart items before placing the order.</p>
           }
 
-          <p><strong>Total: {{ current.total | number:'1.2-2' }}</strong></p>
+          <p class="checkout-total"><strong>Total: {{ current.total | number:'1.2-2' }}</strong></p>
 
-          <label for="accept-simulated-payment">
+          <label class="checkbox-row" for="accept-simulated-payment">
             <input type="checkbox" id="accept-simulated-payment"
                    formControlName="acceptSimulatedPayment" />
-            I understand that payment is simulated.
+            <span>I understand that payment is simulated.</span>
           </label>
 
           @if (checkoutForm.controls.acceptSimulatedPayment.touched &&
@@ -80,17 +135,21 @@ const allItemsReviewed: ValidatorFn = control => {
             <p role="alert">Acknowledge the simulated payment to continue.</p>
           }
 
-          <button type="submit" [disabled]="placing()">
-            {{ placing() ? 'Placing order…' : 'Place order' }}
-          </button>
-          @if (development) {
-            <button type="button" class="button-secondary" [disabled]="placing()"
-                    (click)="placeOrder(true)">
-              Simulate payment decline
+          <div class="checkout-actions">
+            <button type="submit" [disabled]="placing()">
+              {{ placing() ? 'Placing order…' : 'Place order' }}
             </button>
-          }
+            @if (development) {
+              <button type="button" class="button-secondary" [disabled]="placing()"
+                      (click)="placeOrder(true)">
+                Simulate payment decline
+              </button>
+            }
+          </div>
         </form>
-        <a routerLink="/cart">Back to cart</a>
+        <div class="page-back-link">
+          <a routerLink="/cart">Back to cart</a>
+        </div>
       } @else {
         <p>Your cart is empty.</p>
         <a routerLink="/catalog">Continue shopping</a>
@@ -111,6 +170,24 @@ export class CheckoutPage implements OnInit {
   readonly signInRequired = signal(false);
 
   readonly checkoutForm = new FormGroup({
+    deliveryAddress: new FormGroup({
+      street: new FormControl('', {
+        nonNullable: true,
+        validators: [Validators.required, Validators.minLength(5), Validators.maxLength(250)],
+      }),
+      city: new FormControl('', {
+        nonNullable: true,
+        validators: [Validators.required, Validators.minLength(2), Validators.maxLength(100)],
+      }),
+      postalCode: new FormControl('', {
+        nonNullable: true,
+        validators: [Validators.required, postalCodeValidator],
+      }),
+    }),
+    paymentMethod: new FormControl('Simulated Card', {
+      nonNullable: true,
+      validators: [Validators.required],
+    }),
     reviewedItems: new FormArray<FormControl<boolean>>([], {
       validators: [allItemsReviewed],
     }),
@@ -119,6 +196,10 @@ export class CheckoutPage implements OnInit {
       validators: [Validators.requiredTrue],
     }),
   });
+
+  get addressControls() {
+    return this.checkoutForm.controls.deliveryAddress.controls;
+  }
 
   ngOnInit(): void {
     this.loadCart();
@@ -166,10 +247,19 @@ export class CheckoutPage implements OnInit {
     this.placing.set(true);
     this.error.set('');
 
-    this.orders.checkout(simulateDecline)
+    const { street, city, postalCode } = this.checkoutForm.controls.deliveryAddress.getRawValue();
+    const formattedAddress = `${street.trim()}, ${city.trim()} ${postalCode.trim()}`;
+    const paymentMethod = this.checkoutForm.controls.paymentMethod.getRawValue();
+
+    this.orders.checkout({
+      deliveryAddress: formattedAddress,
+      paymentMethod,
+      simulateDecline,
+    })
       .pipe(finalize(() => this.placing.set(false)))
       .subscribe({
         next: order => {
+          this.carts.clearLocalCart();
           this.cart.set(null);
           this.order.set(order);
         },

@@ -37,6 +37,26 @@ public class JwtTokenServiceTests
                 token, ValidationParameters(issuer.SigningKey), out _));
     }
 
+    [Fact]
+    public void ValidateToken_RejectsExpiredToken()
+    {
+        var handler = new JwtSecurityTokenHandler { MapInboundClaims = false };
+        var past = DateTime.UtcNow.AddMinutes(-30);
+        var expiredToken = new JwtSecurityToken(
+            issuer: JwtTokenService.Issuer,
+            audience: JwtTokenService.Audience,
+            claims: new[] { new Claim(JwtRegisteredClaimNames.Sub, "test-user") },
+            notBefore: past.AddMinutes(-15),
+            expires: past,
+            signingCredentials: new SigningCredentials(
+                issuer.SigningKey, SecurityAlgorithms.HmacSha256));
+
+        var raw = handler.WriteToken(expiredToken);
+
+        Assert.Throws<SecurityTokenExpiredException>(() =>
+            handler.ValidateToken(raw, ValidationParameters(issuer.SigningKey), out _));
+    }
+
     private static JwtTokenService CreateTokenService() =>
         new(Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
 

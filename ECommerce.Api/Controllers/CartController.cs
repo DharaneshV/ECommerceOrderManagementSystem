@@ -13,7 +13,9 @@ namespace ECommerce.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/cart")]
-public class CartController(AppDbContext db) : ControllerBase
+public class CartController(
+    AppDbContext db,
+    ILogger<CartController> logger) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<CartResponse>> Get(
@@ -25,15 +27,19 @@ public class CartController(AppDbContext db) : ControllerBase
             return Unauthorized();
         }
 
-        var items = await db.CartItems
-            .AsNoTracking()
-            .Where(item => item.Cart.UserId == userId)
-            .OrderBy(item => item.ProductId)
-            .Select(item => new CartItemResponse(
+        var items = await (
+            from item in db.CartItems.AsNoTracking()
+            join stock in db.Inventory.AsNoTracking()
+                on item.ProductId equals stock.ProductId into inventory
+            from stock in inventory.DefaultIfEmpty()
+            where item.Cart.UserId == userId
+            orderby item.ProductId
+            select new CartItemResponse(
                 item.ProductId,
                 item.Product.Name,
                 item.Product.Price,
-                item.Quantity))
+                item.Quantity,
+                stock == null ? 0 : stock.QuantityOnHand))
             .ToListAsync(cancellationToken);
 
         return Ok(new CartResponse(items, items.Sum(item => item.LineTotal)));
@@ -55,13 +61,25 @@ public class CartController(AppDbContext db) : ControllerBase
             await using var transaction = await db.Database.BeginTransactionAsync(
                 IsolationLevel.Serializable, cancellationToken);
 
-            var productExists = await db.Products.AnyAsync(
-                product => product.Id == request.ProductId, cancellationToken);
+            var product = await db.Products
+                .AsNoTracking()
+                .SingleOrDefaultAsync(p => p.Id == request.ProductId, cancellationToken);
 
-            if (!productExists)
+            if (product is null)
             {
                 return NotFound(new { message = "Product not found." });
             }
+
+            if (!product.IsActive)
+            {
+                return Conflict(new { message = $"{product.Name} is currently unavailable." });
+            }
+
+            var availableStock = await db.Inventory
+                .AsNoTracking()
+                .Where(stock => stock.ProductId == request.ProductId)
+                .Select(stock => (int?)stock.QuantityOnHand)
+                .SingleOrDefaultAsync(cancellationToken) ?? 0;
 
             var cart = await db.Carts
                 .Include(cart => cart.Items.Where(item => item.ProductId == request.ProductId))
@@ -81,6 +99,19 @@ public class CartController(AppDbContext db) : ControllerBase
                 return BadRequest(new { message = "The resulting quantity is too large." });
             }
 
+            if (quantity > availableStock)
+            {
+                logger.LogWarning(
+                    "Insufficient stock adding product {ProductId} for user {UserId}: requested {Quantity}, available {Available}",
+                    request.ProductId, userId, quantity, availableStock);
+                return Conflict(new
+                {
+                    message = availableStock == 0
+                        ? $"{product.Name} is out of stock."
+                        : $"Only {availableStock} units available for {product.Name}."
+                });
+            }
+
             if (item is null)
             {
                 cart.Items.Add(new CartItem
@@ -96,6 +127,10 @@ public class CartController(AppDbContext db) : ControllerBase
 
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
+
+            logger.LogInformation(
+                "Added {Quantity} of product {ProductId} to cart for user {UserId}",
+                request.Quantity, request.ProductId, userId);
 
             return NoContent();
         }
@@ -122,13 +157,44 @@ public class CartController(AppDbContext db) : ControllerBase
             return Unauthorized();
         }
 
-        var affected = await db.CartItems
-            .Where(item => item.Cart.UserId == userId && item.ProductId == productId)
-            .ExecuteUpdateAsync(
-                setters => setters.SetProperty(item => item.Quantity, request.Quantity),
+        var item = await db.CartItems
+            .Include(line => line.Product)
+            .SingleOrDefaultAsync(
+                line => line.Cart.UserId == userId && line.ProductId == productId,
                 cancellationToken);
 
-        return affected == 0 ? NotFound() : NoContent();
+        if (item is null)
+        {
+            return NotFound();
+        }
+
+        if (!item.Product.IsActive)
+        {
+            return Conflict(new { message = $"{item.Product.Name} is currently unavailable." });
+        }
+
+        var availableStock = await db.Inventory
+            .AsNoTracking()
+            .Where(stock => stock.ProductId == productId)
+            .Select(stock => (int?)stock.QuantityOnHand)
+            .SingleOrDefaultAsync(cancellationToken) ?? 0;
+
+        if (request.Quantity > availableStock)
+        {
+            logger.LogWarning(
+                "Insufficient stock updating product {ProductId} for user {UserId}: requested {Quantity}, available {Available}",
+                productId, userId, request.Quantity, availableStock);
+            return Conflict(new
+            {
+                message = availableStock == 0
+                    ? $"{item.Product.Name} is out of stock."
+                    : $"Only {availableStock} units available for {item.Product.Name}."
+            });
+        }
+
+        item.Quantity = request.Quantity;
+        await db.SaveChangesAsync(cancellationToken);
+        return NoContent();
     }
 
     [HttpDelete("items/{productId:int}")]
@@ -161,7 +227,8 @@ public sealed record CartItemResponse(
     int ProductId,
     string Name,
     decimal UnitPrice,
-    int Quantity)
+    int Quantity,
+    int AvailableStock = 0)
 {
     public decimal LineTotal => UnitPrice * Quantity;
 }

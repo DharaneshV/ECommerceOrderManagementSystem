@@ -50,6 +50,8 @@ it('loads the current category and sends the edited product to the API', async (
     name: 'USB-C Cable',
     price: 349.99,
     categoryId: 1,
+    description: null,
+    isActive: true,
   });
   update.flush(null, { status: 204, statusText: 'No Content' });
 

@@ -29,6 +29,11 @@ describe('AdminDashboardPage', () => {
     confirmedOrders: 2,
     cancelledOrders: 1,
     confirmedSales: 600,
+    outOfStockProducts: 0,
+    totalCustomers: 4,
+    productSales: [
+      { productId: 7, productName: 'USB-C Cable', unitsSold: 6, totalRevenue: 600 },
+    ],
   };
 
   beforeEach(() => {
@@ -78,11 +83,31 @@ describe('AdminDashboardPage', () => {
   }
 
   it('shows dashboard totals and flags a product at the low-stock threshold', () => {
+    expect(metric('Customers')).toBe('4');
     expect(metric('Units in stock')).toBe('5');
     expect(metric('Confirmed orders')).toBe('2');
     expect(metric('Confirmed sales (simulated)')).toBe('600.00');
     expect(page.querySelector('tbody')?.textContent).toContain('USB-C Cable');
     expect(page.querySelector('.low-stock')?.textContent).toContain('Low stock');
+  });
+
+  it('adjusts stock via quick +1 button', () => {
+    const plusOne = Array.from(page.querySelectorAll('button'))
+      .find(b => b.textContent?.trim() === '+1')!;
+    plusOne.click();
+
+    const adjustReq = http.expectOne({
+      method: 'PATCH',
+      url: '/api/admin/inventory/7/adjust',
+    });
+    expect(adjustReq.request.body).toEqual({ delta: 1, rowVersion: row.rowVersion });
+
+    const updated = { ...row, quantityOnHand: 6, rowVersion: 'AAAAAAAAAAI=' };
+    adjustReq.flush(updated);
+    flushDashboardAndInventory(updated);
+
+    expect(metric('Units in stock')).toBe('6');
+    expect(page.textContent).toContain('Adjusted stock for USB-C Cable to 6.');
   });
 
   it('sends the current row version and refreshes the totals after saving', () => {
